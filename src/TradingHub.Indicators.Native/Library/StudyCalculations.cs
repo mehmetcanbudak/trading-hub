@@ -92,9 +92,9 @@ public sealed class LocalSessionWindow
     /// <summary>Whether <paramref name="utc"/> opens inside the window, and the trading date the window belongs to.</summary>
     public bool Contains(DateTime utc, out DateOnly tradingDate)
     {
-        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone);
+        var local = StudyMath.LocalTime(utc, Zone);
         var t = local.TimeOfDay; var date = DateOnly.FromDateTime(local);
-        bool inside = Overnight ? t >= Start || t < End : t >= Start && t < End;
+        bool inside = StudyMath.InLocalWindow(t, Start, End);
         // an overnight window belongs to the date it ends on (as futures sessions do)
         tradingDate = Overnight && t >= Start ? date.AddDays(1) : date;
         return inside && tradingDate.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday);
@@ -106,12 +106,7 @@ public sealed class LocalSessionWindow
     /// <summary>The UTC instant the window of <paramref name="tradingDate"/> closes (DST-correct; skipped local times move forward).</summary>
     public DateTime EndUtc(DateOnly tradingDate) => Utc(tradingDate, End);
 
-    private DateTime Utc(DateOnly day, TimeSpan time)
-    {
-        var local = DateTime.SpecifyKind(day.ToDateTime(TimeOnly.FromTimeSpan(time)), DateTimeKind.Unspecified);
-        while (Zone.IsInvalidTime(local)) local = local.AddMinutes(30);
-        return TimeZoneInfo.ConvertTimeToUtc(local, Zone);
-    }
+    private DateTime Utc(DateOnly day, TimeSpan time) => StudyMath.LocalToUtc(day.ToDateTime(TimeOnly.FromTimeSpan(time)), Zone);
 
     private static readonly Dictionary<WorldSession, LocalSessionWindow> Presets = new()
     {

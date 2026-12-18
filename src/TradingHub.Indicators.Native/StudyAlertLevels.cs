@@ -38,14 +38,6 @@ internal static class StudyAlertNames
     {
         if (frame == StudyTimeFrame.Chart) return Minute(candle.Time);
         if (StudyMath.Duration(frame) > TimeSpan.Zero) return Minute(new DateTime(StudyMath.PeriodKey(candle, frame), DateTimeKind.Utc));
-        var date = candle.SessionDate;
-        return Day(frame switch
-        {
-            StudyTimeFrame.Week => date.AddDays(-((int)date.DayOfWeek + 6) % 7),
-            StudyTimeFrame.Month => new DateOnly(date.Year, date.Month, 1),
-            StudyTimeFrame.Quarter => new DateOnly(date.Year, 1 + (date.Month - 1) / 3 * 3, 1),
-            StudyTimeFrame.Year => new DateOnly(date.Year, 1, 1),
-            _ => date
-        });
+        return Day(StudyMath.PeriodStart(candle.SessionDate, frame));
     }
 }

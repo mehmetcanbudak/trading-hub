@@ -19,14 +19,7 @@ public readonly record struct StudyBar(DateTime Time, decimal Open, decimal High
     public bool Bearish => Close < Open;
 
     /// <summary>Exchange-session calendar key (session day, Monday week, calendar month/quarter/year of the session date).</summary>
-    public long Key(StudyCalendar period) => period switch
-    {
-        StudyCalendar.Week => SessionDate.DayNumber - ((int)SessionDate.DayOfWeek + 6) % 7,
-        StudyCalendar.Month => SessionDate.Year * 12L + SessionDate.Month - 1,
-        StudyCalendar.Quarter => SessionDate.Year * 4L + (SessionDate.Month - 1) / 3,
-        StudyCalendar.Year => SessionDate.Year,
-        _ => SessionDate.DayNumber,
-    };
+    public long Key(StudyCalendar period) => StudyMath.CalendarKey(SessionDate, StudyMath.Frame(period));
 }
 
 public enum StudyCalendar
@@ -262,9 +255,9 @@ public abstract class ClosedBarStudy : Indicator
         return true;
     }
 
-    protected decimal Tick => InstrumentInfo?.TickSize is > 0 and var t ? t : 0.01m;
+    protected decimal Tick => StudyMath.Tick(this);
 
-    protected string Price(decimal price) => FootprintStudyData.Nearest(price, Tick).ToString(System.Globalization.CultureInfo.InvariantCulture);
+    protected string Price(decimal price) => StudyMath.PriceText(price, Tick);
 
     // ------------------------------------------------------------------ alerts
 

@@ -142,27 +142,6 @@ internal sealed class StudyRowProfile
     }
 }
 
-/// <summary>Clock buckets in a time zone that follow its DST rules.</summary>
-internal static class StudyClock
-{
-    /// <summary>UTC start of the local clock hour containing <paramref name="utc"/> (the repeated autumn hour stays two hours).</summary>
-    internal static DateTime HourStartUtc(DateTime utc, TimeZoneInfo zone)
-    {
-        var u = DateTime.SpecifyKind(utc, DateTimeKind.Utc); var offset = zone.GetUtcOffset(u); var local = u + offset;
-        return DateTime.SpecifyKind(local.Date.AddHours(local.Hour) - offset, DateTimeKind.Utc);
-    }
-
-    internal static DateTime Local(DateTime utc, TimeZoneInfo zone) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone);
-
-    /// <summary>UTC instant of a local wall time; skipped times move forward, repeated times take the later instant.</summary>
-    internal static DateTime ToUtc(DateTime local, TimeZoneInfo zone)
-    {
-        local = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
-        while (zone.IsInvalidTime(local)) local = local.AddMinutes(30);
-        return TimeZoneInfo.ConvertTimeToUtc(local, zone);
-    }
-}
-
 // ====================================================================== value area reversion
 
 [DisplayName("Value area reversion")]
@@ -625,7 +604,7 @@ public class VolumeProfileValueArea : RollingProfileStudy
 
     protected override void AfterBar(int bar)
     {
-        var b = Bars[bar]; int hour = StudyClock.Local(b.Time, Candle(bar).SessionTimeZone).Hour;
+        var b = Bars[bar]; int hour = StudyMath.LocalTime(b.Time, Candle(bar).SessionTimeZone).Hour;
         if (_days.Count == 0 || _days[^1] != b.SessionDate)
         {
             _days.Add(b.SessionDate);
@@ -734,7 +713,7 @@ public class VolumeHeatHours : ClosedBarStudy
     protected override void OnBarClosed(int bar)
     {
         var b = Bars[bar]; _zone ??= Candle(bar).SessionTimeZone;
-        var start = StudyClock.HourStartUtc(b.Time, _zone);
+        var start = StudyMath.HourStartUtc(b.Time, _zone);
         bool finished = false;
         if (_hour != null && _hour.Start != start) finished |= Finish(bar); // the previous hour's end was not known at its last bar
         if (_hour == null) _hour = new Hour { Start = start, From = bar, To = bar, High = b.High, Low = b.Low, Volume = b.Volume };
@@ -877,19 +856,19 @@ public class ExecutionBenchmarks : ClosedBarStudy
         {
             case ExecutionWindow.Hour:
             {
-                var start = StudyClock.HourStartUtc(b.Time, zone); return (start.Ticks, start.AddHours(1));
+                var start = StudyMath.HourStartUtc(b.Time, zone); return (start.Ticks, start.AddHours(1));
             }
             case ExecutionWindow.FourHours:
             {
-                var local = StudyClock.Local(b.Time, zone); int block = local.Hour / 4; var day = DateOnly.FromDateTime(local);
-                return (day.DayNumber * 6L + block, StudyClock.ToUtc(day.ToDateTime(TimeOnly.MinValue).AddHours(4 * (block + 1)), zone));
+                var local = StudyMath.LocalTime(b.Time, zone); int block = local.Hour / 4; var day = DateOnly.FromDateTime(local);
+                return (day.DayNumber * 6L + block, StudyMath.LocalToUtc(day.ToDateTime(TimeOnly.MinValue).AddHours(4 * (block + 1)), zone));
             }
             case ExecutionWindow.Week:
             {
                 long key = b.Key(StudyCalendar.Week); return (key, candle.SessionStartUtc(DateOnly.FromDayNumber((int)key).AddDays(7)));
             }
             case ExecutionWindow.Month:
-                return (b.Key(StudyCalendar.Month), candle.SessionStartUtc(new DateOnly(b.SessionDate.Year, b.SessionDate.Month, 1).AddMonths(1)));
+                return (b.Key(StudyCalendar.Month), candle.SessionStartUtc(StudyMath.PeriodStart(b.SessionDate, StudyTimeFrame.Month).AddMonths(1)));
             default:
                 return (b.Key(StudyCalendar.Day), candle.SessionStartUtc(b.SessionDate.AddDays(1)));
         }
