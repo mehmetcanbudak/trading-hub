@@ -523,25 +523,7 @@ public static partial class KvsTranslator
         var t = text.Trim().TrimEnd(';').Trim();
         Match m;
         if (t is "{" or "}" or "} else {" or "else {" or "}else{" or "} else" or "else") return t;
-        // if (…) { a } else { b } and if (…) { a } else if (…) { b } else { c } on one line
-        if ((m = Regex.Match(t, @"^(\}\s*)?(else\s+)?if\s*\((.*?)\)\s*\{([^{}]*)\}\s*else\b\s*(.+)$")).Success)
-        {
-            string head = StatementBody($"{m.Groups[1].Value}{m.Groups[2].Value}if ({m.Groups[3].Value}) {{ {m.Groups[4].Value} }}", s, context);
-            string tail = m.Groups[5].Value.Trim();
-            if (tail.StartsWith('{') && tail.EndsWith('}') && !tail[1..^1].Contains('{') && !tail[1..^1].Contains('}'))
-                tail = "{ " + string.Join(" ", tail[1..^1].Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                    .Select(x => StatementBody(x, s, context))) + " }";
-            else tail = StatementBody(tail, s, context);
-            return $"{head} else {tail}";
-        }
-
-        // if (…) { a; b } on one line
-        if ((m = Regex.Match(t, @"^(\}\s*)?(else\s+)?if\s*\((.*)\)\s*\{(.+)\}$")).Success)
-        {
-            var inner = m.Groups[4].Value.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(x => StatementBody(x, s, context));
-            return $"{m.Groups[1].Value}{m.Groups[2].Value}if ({Condition(m.Groups[3].Value, s, context)}) {{ {string.Join(" ", inner)} }}";
-        }
+        if (TryOneLineIf(t, s, context, out var oneLine)) return oneLine;
 
         if ((m = Regex.Match(t, @"^(\}\s*)?(else\s+)?if\s*\((.*)\)\s*\{$")).Success)
             return $"{m.Groups[1].Value}{m.Groups[2].Value}if ({Condition(m.Groups[3].Value, s, context)}) {{";
@@ -575,6 +557,133 @@ public static partial class KvsTranslator
         }
 
         throw new KvsException(s.Line, s.Column, KvsMessages.UnexpectedStatement(t));
+    }
+
+    /// <summary>
+    /// An if chain whose first block closes on the same line: <c>if (…) { … }</c>, optionally followed by <c>else if</c>
+    /// links and <c>else { … }</c>, where a block may hold several statements and its own if chains. Blocks and
+    /// conditions are delimited by bracket depth, skipping string literals, so nested braces and a <c>;</c> or brace
+    /// inside a string do not end them. A chain whose block opens without closing (<c>if (…) {</c>, <c>… else {</c>,
+    /// <c>… else if (…) {</c>) continues the multi-line form.
+    /// </summary>
+    private static bool TryOneLineIf(string t, Statement s, Context context, out string translated)
+    {
+        translated = "";
+        var m = Regex.Match(t, @"^(\}\s*)?(else\s+)?if\s*\(");
+        if (!m.Success) return false;
+        int conditionEnd = Matching(t, m.Length - 1);
+        if (conditionEnd < 0) return false;
+        int open = SkipSpace(t, conditionEnd + 1);
+        if (open >= t.Length || t[open] != '{') return false;
+        int close = Matching(t, open);
+        if (close < 0) return false;
+        var sb = new StringBuilder().Append(m.Groups[1].Value).Append(m.Groups[2].Value)
+            .Append("if (").Append(Condition(t[m.Length..conditionEnd], s, context)).Append(") ")
+            .Append(Block(t[(open + 1)..close], s, context));
+        int next = SkipSpace(t, close + 1);
+        if (next < t.Length)
+        {
+            var e = Regex.Match(t[next..], @"^else\b\s*");
+            if (!e.Success) return false;
+            string rest = t[(next + e.Length)..];
+            sb.Append(" else");
+            if (rest.Length > 0 && rest[0] == '{' && Matching(rest, 0) == rest.Length - 1) sb.Append(' ').Append(Block(rest[1..^1], s, context));
+            else if (rest.Length > 0) sb.Append(' ').Append(StatementBody(rest, s, context));
+        }
+
+        translated = sb.ToString();
+        return true;
+    }
+
+    /// <summary>The statements of a one-line block, each translated: separated by <c>;</c> at depth 0, or by the end of
+    /// an if chain.</summary>
+    private static string Block(string body, Statement s, Context context)
+    {
+        var statements = new List<string>();
+        int i = 0;
+        while (true)
+        {
+            while (i < body.Length && (char.IsWhiteSpace(body[i]) || body[i] == ';')) i++;
+            if (i >= body.Length) break;
+            int end = Regex.IsMatch(body[i..], @"^if\s*\(") ? IfChainEnd(body, i) : StatementEnd(body, i);
+            statements.Add(StatementBody(body[i..end], s, context));
+            i = end;
+        }
+
+        return statements.Count == 0 ? "{ }" : "{ " + string.Join(" ", statements) + " }";
+    }
+
+    /// <summary>End (exclusive) of the if chain starting at <paramref name="start"/> inside a one-line block.</summary>
+    private static int IfChainEnd(string text, int start)
+    {
+        int i = start;
+        while (true)
+        {
+            int conditionEnd = Matching(text, text.IndexOf('(', i));
+            if (conditionEnd < 0) return text.Length;
+            int open = SkipSpace(text, conditionEnd + 1);
+            if (open >= text.Length || text[open] != '{') return StatementEnd(text, open);
+            int close = Matching(text, open);
+            if (close < 0) return text.Length;
+            int next = SkipSpace(text, close + 1);
+            var e = Regex.Match(text[next..], @"^else\b\s*");
+            if (!e.Success) return close + 1;
+            i = next + e.Length;
+            if (Regex.IsMatch(text[i..], @"^if\s*\(")) continue;
+            if (i < text.Length && text[i] == '{')
+            {
+                int elseClose = Matching(text, i);
+                return elseClose < 0 ? text.Length : elseClose + 1;
+            }
+
+            return StatementEnd(text, i);
+        }
+    }
+
+    /// <summary>End (exclusive) of a plain statement: the next <c>;</c> outside brackets and strings, or the end.</summary>
+    private static int StatementEnd(string text, int start)
+    {
+        int depth = 0;
+        for (int i = start; i < text.Length; i++)
+        {
+            char c = text[i];
+            if (c == '"') { i = SkipString(text, i); continue; }
+            if (c is '(' or '[' or '{') depth++;
+            else if (c is ')' or ']' or '}') depth--;
+            else if (c == ';' && depth == 0) return i;
+        }
+
+        return text.Length;
+    }
+
+    /// <summary>Index of the bracket closing the one at <paramref name="open"/> (same kind, strings skipped), or -1.</summary>
+    private static int Matching(string text, int open)
+    {
+        if (open < 0 || open >= text.Length) return -1;
+        char opener = text[open], closer = opener switch { '(' => ')', '{' => '}', '[' => ']', _ => '\0' };
+        int depth = 0;
+        for (int i = open; i < text.Length; i++)
+        {
+            char c = text[i];
+            if (c == '"') { i = SkipString(text, i); continue; }
+            if (c == opener) depth++;
+            else if (c == closer && --depth == 0) return i;
+        }
+
+        return -1;
+    }
+
+    // KVS string literals have no escapes (see Token): a string runs to the next quote.
+    private static int SkipString(string text, int quote)
+    {
+        int end = text.IndexOf('"', quote + 1);
+        return end < 0 ? text.Length - 1 : end;
+    }
+
+    private static int SkipSpace(string text, int i)
+    {
+        while (i < text.Length && char.IsWhiteSpace(text[i])) i++;
+        return i;
     }
 
     private static string Condition(string text, Statement s, Context context) => $"(bool)({Expression(text, s, context)})";
