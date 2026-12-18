@@ -654,6 +654,7 @@ public sealed partial class TradingView : UserControl
             {
                 Trading = data.Feed is AggregateFeed || tab.AccountSelectionUnavailable ? null : _svc.SimBrokerFor(data),
                 Statistics = _svc.StatsProvider,
+                ParkedAlerts = tab.ParkedAlerts, // removing an indicator updates the other instruments' alerts too
             };
             model.Settings.BlindReplay = false;
             model.Settings.BlindReplayStart = default;
@@ -726,14 +727,12 @@ public sealed partial class TradingView : UserControl
             if (parked > 0) _status($"{parked} chart alert(s) of {oldSymbol} are kept and resume when this chart shows it again");
             if (model.DrawingsUnreadable) _status($"Drawings of {inst.Symbol} could not be read: the file is kept and alerts on them are not removed");
             if (lost > 0) _status($"{lost} chart alert(s) removed: their indicator could not be copied");
+            bool notice = resumed > 0 || parked > 0 || model.DrawingsUnreadable || lost > 0;
             void Ready()
             {
                 data.HistoryLoaded -= Ready;
                 if (tab.Model?.Data != data) return;
-                var from = TimeZoneInfo.ConvertTimeFromUtc(data.Trades.Count > 0 ? data.Trades.FirstTime : DateTime.UtcNow, model.Settings.TimeZone);
-                _status(data.HistoryError != null
-                    ? $"{inst.Symbol}: could not retrieve all history ({data.HistoryError})"
-                    : $"{inst.Symbol} ready · {data.Trades.Count:N0} trades since {from:dd/MM HH:mm}");
+                if (HistoryLoadedStatus(inst.Symbol, data, model.Settings.TimeZone, notice) is { } status) _status(status);
             }
 
             if (data.IsLoadingHistory) data.HistoryLoaded += Ready;
@@ -743,6 +742,20 @@ public sealed partial class TradingView : UserControl
             _status("Error opening: " + ex.Message);
             CrashLog.Write(ex);
         }
+    }
+
+    /// <summary>
+    /// What the status line says when a chart's history has loaded: a failure to retrieve it, or that it is ready. The
+    /// ready line is not shown over a <paramref name="notice"/> the opening gave (alerts kept aside, resumed or removed,
+    /// drawings that could not be read), which it would otherwise replace; its trade count and start stay in the status
+    /// bar's data summary. Null: nothing to show.
+    /// </summary>
+    internal static string? HistoryLoadedStatus(string symbol, InstrumentData data, TimeZoneInfo zone, bool notice)
+    {
+        if (data.HistoryError != null) return $"{symbol}: could not retrieve all history ({data.HistoryError})";
+        if (notice) return null;
+        var from = TimeZoneInfo.ConvertTimeFromUtc(data.Trades.Count > 0 ? data.Trades.FirstTime : DateTime.UtcNow, zone);
+        return $"{symbol} ready · {data.Trades.Count:N0} trades since {from:dd/MM HH:mm}";
     }
 
     /// <summary>Hace activo un gráfico de la ventana principal (barra, DOM y ticket pasan a él).</summary>
