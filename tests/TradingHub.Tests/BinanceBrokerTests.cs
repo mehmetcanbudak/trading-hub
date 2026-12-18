@@ -1365,8 +1365,9 @@ public partial class BinanceBrokerTests : IDisposable
         fake.StallCancelOnceMs = 5000; // canceled at Binance, answer too late…
         fake.FailLookups = 1; // …and asking right away fails too
         OrderActions.Reprice(broker, exit, 59500m);
-        // The poll marks the handle Failed before it publishes the Modify error with the next change notification.
-        await Until(() => exit.State == OrderStates.Failed && errors.Any(e => e.Contains("replacement was not sent", StringComparison.Ordinal)));
+        // The poll marks the handle Failed before it publishes the Modify error with the next change notification. The 5 s
+        // stalled cancel, the 2 s request timeout and the next poll leave little of a 12 s wait on a loaded runner.
+        await Until(() => exit.State == OrderStates.Failed && errors.Any(e => e.Contains("replacement was not sent", StringComparison.Ordinal)), 30000);
         Assert.Equal(OrderStates.Failed, exit.State); // not a silent Canceled: the order is gone
         Assert.Equal(OrderStatus.Rejected, exit.Status);
         Assert.Contains(errors, e => e.Contains("replacement was not sent", StringComparison.Ordinal));
@@ -2301,6 +2302,12 @@ public partial class BinanceBrokerTests : IDisposable
     {
         using var fake = new FakeBinance(futures: true);
         using var broker = await LongBrokerAsync(fake, 0.02m);
+        // LastError is one slot that later polls may overwrite, so every published message is kept.
+        var errors = new ConcurrentQueue<string>();
+        broker.Changed += () =>
+        {
+            if (broker.LastError is { } e) errors.Enqueue(e);
+        };
         fake.HoldMarketExecution = true; // the venue position stays long 0.02 while the sell works
         var sellReply = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var sellHeld = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -2319,7 +2326,7 @@ public partial class BinanceBrokerTests : IDisposable
             await Until(() => fake.Placed.Count(order => order.Side == "SELL") == 2, 30000);
             var close = fake.Placed.Where(order => order.Side == "SELL").Last();
             Assert.Equal((0.01m, true), (close.Qty, close.ReduceOnly)); // at most 0.02 - 0.01, on the long side
-            await Until(() => broker.LastError?.Contains(NativeSendTurns.UnsettledMessage, StringComparison.Ordinal) == true, 30000);
+            await Until(() => errors.Any(e => e.Contains(NativeSendTurns.UnsettledMessage, StringComparison.Ordinal)), 30000);
         }
         finally { sellReply.TrySetResult(); }
     }
