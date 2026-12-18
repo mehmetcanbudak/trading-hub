@@ -293,15 +293,18 @@ internal static partial class Workspace
     private static bool Saveable(ChartTab t) => t.Model != null && !t.IsReplay;
 
     // A durable replacement costs drive flushes on the UI thread; content this process already committed is not rewritten.
-    private static readonly Dictionary<string, string> Committed = new();
+    // Only the length and SHA-256 of what was committed are kept, not a second copy of every saved file for the session.
+    private static readonly Dictionary<string, (int Length, byte[] Hash)> Committed = new();
 
-    private static void ReplaceIfChanged(string path, string text)
+    internal static void ReplaceIfChanged(string path, string text)
     {
+        Span<byte> hash = stackalloc byte[System.Security.Cryptography.SHA256.HashSizeInBytes];
+        System.Security.Cryptography.SHA256.HashData(System.Runtime.InteropServices.MemoryMarshal.AsBytes(text.AsSpan()), hash);
         lock (Committed)
         {
-            if (Committed.TryGetValue(path, out var last) && last == text && File.Exists(path)) return;
+            if (Committed.TryGetValue(path, out var last) && last.Length == text.Length && hash.SequenceEqual(last.Hash) && File.Exists(path)) return;
             DurableFile.ReplaceAtomically(path, text);
-            Committed[path] = text;
+            Committed[path] = (text.Length, hash.ToArray());
         }
     }
 
