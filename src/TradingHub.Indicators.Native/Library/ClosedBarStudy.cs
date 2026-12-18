@@ -185,7 +185,7 @@ internal static class StudyPalette
 /// </summary>
 public abstract class ClosedBarStudy : Indicator
 {
-    private readonly List<StudyBar> _bars = new();
+    private readonly ProcessedBars _bars;
     private readonly StudyScene _scene = new();
     private int _lastRequested = -1, _maxShapes = 400;
     private bool _dash = true, _retrospective = true;
@@ -194,11 +194,16 @@ public abstract class ClosedBarStudy : Indicator
 
     protected ClosedBarStudy() : base(true)
     {
+        _bars = new ProcessedBars(this);
         EnableCustomDrawing = true; DrawAbovePrice = true; SubscribeToDrawingEvents(DrawingLayouts.Final);
         DataSeries[0].IsHidden = true;
     }
 
-    /// <summary>Completed bars processed so far (index = chart bar).</summary>
+    /// <summary>
+    /// Completed bars processed so far (index = chart bar), read from the chart's own candles rather than copied (only the
+    /// latest few hundred are kept as values): a completed candle never changes while the chart keeps its history, and any
+    /// change to that history (a correction, a rebuild or a retracted close) recalculates the study.
+    /// </summary>
     [Browsable(false)] public IReadOnlyList<StudyBar> Bars => _bars;
     /// <summary>Everything drawn, for inspection and tests.</summary>
     [Browsable(false)] public StudyScene Scene => _scene;
@@ -238,9 +243,7 @@ public abstract class ClosedBarStudy : Indicator
 
     private void Process(int b)
     {
-        var c = GetCandle(b);
-        _bars.Add(new StudyBar(c.Time, c.Open, c.High, c.Low, c.Close, c.Volume, c.SessionDate, c.CanCalculateCausally));
-        if (_bars[b].Causal) OnBarClosed(b); else OnCoverageGap(b);
+        if (_bars.Add(b).Causal) OnBarClosed(b); else OnCoverageGap(b);
         _scene.Retain(_maxShapes);
     }
 
@@ -253,6 +256,52 @@ public abstract class ClosedBarStudy : Indicator
         if (from < 0) return false;
         for (int i = from; i <= to; i++) if (!_bars[i].Causal) return false;
         return true;
+    }
+
+    /// <summary>
+    /// The processed bars of one study, read from the chart's candles instead of copying the history. The latest
+    /// <see cref="Recent"/> bars are also kept as built values, because every close looks back over a short window (swing
+    /// confirmation, three-bar gaps) and building a bar from its candle converts prices and the session date again; older
+    /// bars are rebuilt from the chart on request. Memory stays bounded whatever the history length.
+    /// </summary>
+    private sealed class ProcessedBars(ClosedBarStudy owner) : IReadOnlyList<StudyBar>
+    {
+        /// <summary>Bars kept as values (a power of two): wider than the longest swing window a study allows (2 × 100 + 1).</summary>
+        private const int Recent = 256;
+        private readonly StudyBar[] _recent = new StudyBar[Recent];
+
+        public int Count { get; private set; }
+
+        public void Clear() => Count = 0;
+
+        /// <summary>Processes bar <paramref name="index"/>, the next one (<see cref="Count"/>); returns it.</summary>
+        public StudyBar Add(int index)
+        {
+            var bar = Build(owner.GetCandle(index));
+            _recent[index & (Recent - 1)] = bar; Count = index + 1;
+            return bar;
+        }
+
+        public StudyBar this[int index] => Kept(index) ? _recent[index & (Recent - 1)] : Build(owner.GetCandle(index));
+
+        /// <summary>The opening time of processed bar <paramref name="index"/>, without building an older bar.</summary>
+        public DateTime Time(int index) => Kept(index) ? _recent[index & (Recent - 1)].Time : owner.GetCandle(index).Time;
+
+        private bool Kept(int index)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(index);
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
+            return Count - index <= Recent;
+        }
+
+        private static StudyBar Build(IndicatorCandle c) => new(c.Time, c.Open, c.High, c.Low, c.Close, c.Volume, c.SessionDate, c.CanCalculateCausally);
+
+        public IEnumerator<StudyBar> GetEnumerator()
+        {
+            for (int i = 0; i < Count; i++) yield return this[i];
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
     protected decimal Tick => StudyMath.Tick(this);
@@ -288,7 +337,7 @@ public abstract class ClosedBarStudy : Indicator
     protected virtual StudyBox AlertIdentity(StudyBox box) => box;
 
     private string Id(string name, int from, decimal price) =>
-        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name}@{_bars[from].Time.Ticks}@{price:G29}");
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name}@{_bars.Time(from).Ticks}@{price:G29}");
 
     // ------------------------------------------------------------------ drawing
 
