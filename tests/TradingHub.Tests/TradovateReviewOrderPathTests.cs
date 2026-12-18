@@ -176,6 +176,40 @@ public sealed class TradovateReviewOrderPathTests : IDisposable
         Assert.Equal(0, rig.Broker.QueuedRequests);
     }
 
+    /// <summary>The bound counts only time the order went unreported: an entry amendment that first waited longer than the
+    /// bound for an earlier reply, then briefly for the report, is still sent.</summary>
+    [Fact]
+    public async Task Tradovate_entry_amendment_bound_does_not_count_its_wait_for_an_earlier_reply()
+    {
+        var marketReply = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var rig = new Rig();
+        rig.Intercept = async (request, arrival) =>
+        {
+            if (arrival is { Route: "/v1/order/placeorder", Type: "Market" }) await marketReply.Task.WaitAsync(Deadline);
+            return await Rig.AcceptLimitsUnreported(request, arrival);
+        };
+        rig.Session.UnreportedAmendmentWait = TimeSpan.FromSeconds(2);
+        await rig.StartAsync(_orders);
+        var entry = await PlaceUnreportedEntryAsync(rig);
+
+        // An earlier market buy whose reply is held: the entry amendment issued after it waits for that reply, unbounded,
+        // for longer than the unreported-order bound.
+        OrderActions.Manual(rig.Broker, OrderTypes.Market, OrderDirections.Buy, 1);
+        await Until(() => rig.Placed().Any(arrival => arrival.Type == "Market"), () => rig.Broker.LastError);
+        OrderActions.Reprice(rig.Broker, entry, 4001m);
+        await Task.Delay(TimeSpan.FromSeconds(2.5));
+        Assert.True(rig.Broker.IsReplacementPending(entry), rig.Broker.LastError);
+
+        // Its turn comes; the order is reported shortly after, well within the bound.
+        marketReply.TrySetResult();
+        await Task.Delay(300);
+        await ReportEntryAsync(rig, entry);
+        await Until(() => !rig.Broker.IsReplacementPending(entry), () => rig.Broker.LastError);
+        Assert.Contains(rig.Arrivals(), arrival => arrival.Route == "/v1/order/modifyorder");
+        Assert.DoesNotContain("Not amended", rig.Broker.LastError ?? "", StringComparison.Ordinal);
+        await Until(() => entry.Price == 4001m, () => rig.Broker.LastError);
+    }
+
     /// <summary>Close position cancels an entry whose amendment holds its turn for the replay: the cancel ends that wait,
     /// so the cancel is sent in order (not after its reducing bound) and nothing is amended.</summary>
     [Fact]
