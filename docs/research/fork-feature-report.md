@@ -294,3 +294,40 @@ Historical external passes/failures remain distinct from fresh canonical results
 A fresh survey on 2026-11-15 compared all 53 public forks and 79 branches with the original repository. Only KVP had published new work since the earlier snapshot: 53 commits from `50220ba` to `97a8521` (v1.2.0.48), about half of them automatic Workbench version bumps. PANASV, dhamnaik-lab, jjuangutierrez, byfor11 and indigiti/TradeDock tips were unchanged, and three newer forks were unmodified copies.
 
 The user then asked for every missing fork capability. The fork-parity program reimplemented, on Trading Hub's own types, all of KVP's new chart, alert, profile/VWAP, order-book/DOM, venue/derivatives, authoring and study-library work, plus a native Workbench page that replaces KVP's embedded web modules without importing their GPL-3.0, Apache-2.0 or MIT code. From the other forks, byfor11's Intel (`osx-x64`) packaging selection was added to our build script. Dham's English screenshots and installer evidence were already covered by our own documentation and Windows workflow. KVP branding, its Windows distribution and updater, and external executable launchers remain excluded. The [validation dashboard](../en/TRANSLATION_STATUS.md#fork-parity--2026-11-16) records the evidence; [third-party notices](../../THIRD_PARTY_NOTICES.md#kvp-capability-reference) record the new pin.
+
+## Fork survey refresh — 2026-12-18
+
+All **58** forks of `ralphtradesz/trading-hub` were enumerated through the GitHub API. Three were pushed after the 2026-11-16 parity completion: `davidgilmoursp` (0 commits ahead of upstream, nothing new), **KVP** and **PANASV**. Upstream `main` is unchanged at `1d5a774`. The capability notes below come from commit messages, changed-file lists and a few full reads (`OrderEntryService.cs`, `RestBrokerBase.cs`, `Product.cs`, `Venues.cs`); "in memoshi" was checked by searching `src/` at `5043d93`. Nothing was adopted: adoption is the owner's choice.
+
+**KVP** (`gouqizi2214730-source`), tip [`f534841`](https://github.com/gouqizi2214730-source/trading-hub/commit/f53484172d78f6e2bcf40db5b54a1a2c7836d810) (`v1.2.0.68`, 2026-12-15): 49 commits after the adopted `97a8521`. 12 are Workbench bot bumps and 5 are branding. Releases `v1.2.0.49`–`v1.2.0.68` ship a Windows x64 installer only.
+
+| Capability | Evidence | In memoshi | Note |
+|---|---|---|---|
+| Chart direct trading: risk-based sizing (% / $), limit ladder, close/BE/reverse pills | `f534841`, `17fa98d`; `Core/Trading/OrderEntryService.cs` | Partly (Chart Trader, order drags; no risk sizing or ladder) | Sizing math is portable. Its reverse is a doubled market order that bypasses our coordinated position operations. |
+| New trading brokers: Exness MT5/MT4 (Python bridge, MetaApi), Tradier, Alpaca/OANDA/IBKR CP, OKX/Bitget/Gate.io, through a shared `RestTradingBroker` | `f534841`; `Core/Feeds/RestBrokerBase.cs`, `tools/mt5-bridge/` | No (our trading accounts: Binance, Bybit, Rithmic, Tradovate) | **Real money and credentials.** Polls every 2 s with optimistic tracking, swallows errors, and treats a vanished order as cancelled. None of our identity, acknowledgment or ledger contracts. |
+| Gate.io and Kraken public data feeds | `f534841`; `Venues.cs` | No (other venues yes) | Market data only, low risk. |
+| Order-split (TWAP/VWAP) detector, whale micro-flow, OI quadrants, OI-weighted funding APR, rate Z-score | `679b9a8`; `Flow/OrderSplitDetector.cs`, `Flow/WhaleMicroFlow.cs` | Partly | Would need re-implementing on our derivatives types. |
+| OpenMarket 01–05, 13 classic/volatility/money-flow/pattern indicators | `818f4e5` | Partly (overlap not enumerated) | Gaps only. |
+| Heatmap/depth performance (SkSL LUT, two-tier liquidity compaction, RAM-budget settings) | `dc6210c`, `cba3df8`, `16331f7` | Partly | The RAM defaults are personal tuning. |
+| v1.2.0.65 low-level refactor: VTK2 framed ticks, `AtomicFile` + `.bak`, lock-free trade store, picture cache, collectible script contexts, ledger/OCO changes | `7b49455`, `dab6386`, `b7e61ae` | Partly, by our own reviewed designs | **Storage-format and order-path change: do not import.** Individual rendering ideas could be evaluated. |
+| Branding and `Trading Hub` → `KVP` data-directory move | `579a90a`–`42e35e4`; `Product.cs` | — | **Reject:** moves user data and swallows failures. |
+
+**PANASV**, tip [`6a480e3`](https://github.com/PANASV/trading-hub/commit/6a480e356a893d52709b50a93ba3fbd032d08d4c) (2026-12-08): 9 commits after `cdb84ea`, with no new branches.
+
+| Capability | Evidence | In memoshi | Note |
+|---|---|---|---|
+| Hyperliquid wallet watcher / copy-trading signals panel | `bc8c81a`; `Feeds/WalletWatch/HyperliquidWalletWatcher.cs`, `Controls/WalletSignalsPanel.cs` | No | Read-only public API ([INFERENCE] from the code read); a large, untested personal strategy feature. |
+| Yahoo-based market watch and docked watchlist | `bc8c81a`; `Feeds/MarketWatch/MarketWatchFeed.cs` | No | Unofficial Yahoo endpoints. |
+| Watch-only mode (hides trading surfaces) | `bc8c81a` | No | Small, could serve as a safety feature; tangled with the panels above. |
+| Instrument remapping to Hyperliquid perps, ET chart axis, icon, script directory move | `feba8f6`, `864c334`, `0a8c7bc`, `2d2d061`, `6a480e3` | — | Personal configuration. The directory move is a data-path migration. |
+
+**Candidates, if the owner selects any:**
+1. Risk-based sizing and limit ladder, built on our order context.
+2. Gate.io and Kraken public feeds.
+3. Order-split detector and whale micro-flow.
+4. A standalone watch-only toggle.
+5. Selected rendering performance ideas.
+
+**Not candidates:**
+- KVP branding and data move, its REST broker family, doubled-market reverse, storage-format refactor, Workbench sidecar and updater.
+- PANASV's personal remaps, preferences and copy-trading panel.
