@@ -8,9 +8,23 @@ namespace TradingHub.Tests;
 /// Servidor de Rithmic de mentira (R|Protocol por WebSocket) para probar sin cuenta real: login, contrato del mes,
 /// historia tick a tick en páginas chicas, velas de 1 minuto, cuentas, rutas, órdenes con ejecuciones, cancelaciones,
 /// modificaciones y posiciones. Usa los mismos números de campo que el servidor real.
+/// Positions are kept per contract: a fill moves its order's contract only. The PnL plant reports every contract it
+/// knows (<c>ESZ6</c>, every contract with an order or a seeded position, and those named by
+/// <see cref="ReportContract"/>), flat ones included, in each snapshot; a fill's update reports that fill's contract.
 /// </summary>
 internal sealed class FakeRithmicServer : IDisposable
 {
+    private static readonly (string Symbol, string Exchange) DefaultContract = ("ESZ6", "CME");
+
+    private sealed class ContractPosition
+    {
+        public int Net;
+        public double AvgPrice;
+        public double ClosedPnl;
+    }
+
+    // Insertion-ordered so snapshots report contracts in a stable order, the default contract first.
+    private readonly OrderedDictionary<(string Symbol, string Exchange), ContractPosition> _positions = new() { [DefaultContract] = new() };
     private readonly HttpListener _listener = new();
     private readonly CancellationTokenSource _cts = new();
     private readonly object _gate = new();
@@ -42,6 +56,8 @@ internal sealed class FakeRithmicServer : IDisposable
     public TaskCompletionSource CancelResponseSent { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public bool FillMarketBeforeLostReply { get; set; }
     public bool ReplayTerminalOrders { get; set; }
+
+    /// <summary>Net the PnL plant reports for <c>ESZ6</c> instead of its actual position.</summary>
     public int? ReportedPositionOverride { get; set; }
     private readonly Dictionary<string, (bool Buy, int Qty, double Price, int Type, string Tag)> _terminalOrders = new();
     public bool AllowConcurrentTradingSessions { get; set; }
@@ -59,12 +75,31 @@ internal sealed class FakeRithmicServer : IDisposable
         {
             _terminalOrders[basket] = (buy, quantity, price, 1, tag);
             _filled[basket] = quantity;
-            _orderContracts[basket] = ("ESZ6", "CME");
-            ApplyFill(buy, quantity, price);
+            TrackOrderContract(basket, DefaultContract);
+            ApplyFill(DefaultContract, buy, quantity, price);
         }
     }
 
-    public void SeedPosition(bool buy, int quantity, double price) => ApplyFill(buy, quantity, price);
+    /// <summary>A position the account already holds in a contract (default <c>ESZ6</c>); reported from then on.</summary>
+    public void SeedPosition(bool buy, int quantity, double price, string symbol = "ESZ6", string exchange = "CME")
+    {
+        lock (_gate) ApplyFill((symbol, exchange), buy, quantity, price);
+    }
+
+    /// <summary>
+    /// The PnL plant reports this contract's position (flat until a fill) in every snapshot, as it does for the
+    /// contracts the account trades: a session that connects afterwards learns it is flat without an order.
+    /// </summary>
+    public void ReportContract(string symbol, string exchange = "CME")
+    {
+        lock (_gate) _positions.TryAdd((symbol, exchange), new ContractPosition());
+    }
+
+    /// <summary>Net position in one contract.</summary>
+    public int PositionOf(string symbol, string exchange = "CME")
+    {
+        lock (_gate) return _positions.TryGetValue((symbol, exchange), out var position) ? position.Net : 0;
+    }
 
     public string Uri { get; }
 
@@ -79,8 +114,15 @@ internal sealed class FakeRithmicServer : IDisposable
 
     public long LastTradeSsboe { get; set; }
     public double MarketPrice { get; set; } = 5000;
-    public int Position { get; private set; }
-    public double AvgPrice { get; private set; }
+
+    /// <summary>Net position in <c>ESZ6</c>; see <see cref="PositionOf"/> for other contracts.</summary>
+    public int Position => PositionOf(DefaultContract.Symbol, DefaultContract.Exchange);
+
+    /// <summary>Average price of the <c>ESZ6</c> position.</summary>
+    public double AvgPrice
+    {
+        get { lock (_gate) return _positions[DefaultContract].AvgPrice; }
+    }
     public List<string> Received { get; } = new();
 
     /// <summary>Runs as each request arrives, after it was added to <see cref="Received"/> and before it is handled:
@@ -367,7 +409,7 @@ internal sealed class FakeRithmicServer : IDisposable
         bool includeQuantity = true)
     {
         (string Symbol, string Exchange) contract;
-        lock (_gate) contract = _orderContracts.GetValueOrDefault(basket, ("ESZ6", "CME"));
+        lock (_gate) contract = ContractOf(basket);
         var message = new ProtoWriter().Int(154467, template).Int(153625, notify).String(110300, basket).String(154119, o.Tag)
             .String(154008, "ACC1").String(110100, contract.Symbol).String(110101, contract.Exchange).Int(112003, o.Buy ? 1 : 2)
             .Double(110306, o.Price).Double(149247, o.Price).Int(112008, o.Type);
@@ -379,7 +421,8 @@ internal sealed class FakeRithmicServer : IDisposable
     {
         string basket = "B" + Interlocked.Increment(ref _basket);
         var o = (Buy: m.Int(112003) == 1, Qty: (int)m.Int(112004), Price: m.Has(110306) ? m.Double(110306) : m.Double(149247), Type: (int)m.Int(112008), Tag: m.String(154119) ?? "");
-        lock (_gate) _orderContracts[basket] = (m.String(110100) ?? "ESZ6", m.String(110101) ?? "CME");
+        var contract = (m.String(110100) ?? DefaultContract.Symbol, m.String(110101) ?? DefaultContract.Exchange);
+        lock (_gate) TrackOrderContract(basket, contract);
         lock (Tags) Tags.Add(o.Tag);
         if (NewOrderRejection is { } rejection)
         {
@@ -397,7 +440,7 @@ internal sealed class FakeRithmicServer : IDisposable
             {
                 if (FillMarketBeforeLostReply && o.Type == 2)
                 {
-                    ApplyFill(o.Buy, o.Qty, MarketPrice);
+                    ApplyFill(contract, o.Buy, o.Qty, MarketPrice);
                     _filled[basket] = o.Qty;
                     _terminalOrders[basket] = o;
                 }
@@ -435,14 +478,16 @@ internal sealed class FakeRithmicServer : IDisposable
             .Int(154111, order.Qty).Int(154112, 0).Double(110322, price)
             .Int(150100, DateTimeOffset.UtcNow.ToUnixTimeSeconds()).Int(150101, 250000));
         await Send(ws, Notify(351, 15, basket, order).String(149273, "Fill").Int(154111, order.Qty).Int(154112, 0));
+        (string Symbol, string Exchange) contract;
         lock (_gate)
         {
             Open.Remove(basket);
-            ApplyFill(order.Buy, order.Qty, price);
+            contract = ContractOf(basket);
+            ApplyFill(contract, order.Buy, order.Qty, price);
             _filled[basket] = order.Qty;
             _terminalOrders[basket] = order;
         }
-        await SendPnl(snapshot: false);
+        await SendPnl(snapshot: false, contract: contract);
     }
 
     private async Task Cancel(WebSocket ws, ProtoMessage m)
@@ -527,24 +572,41 @@ internal sealed class FakeRithmicServer : IDisposable
         ModifyResponseSent.TrySetResult();
     }
 
-    /// <summary>Resultado cerrado del día (en dólares, ES = 50 por punto).</summary>
+    /// <summary>The whole account's closed PnL of the day, in dollars at 50 per point in every contract.</summary>
     public double ClosedPnl { get; private set; }
 
     public double StartBalance { get; set; } = 50_000;
 
-    private void ApplyFill(bool buy, int qty, double px)
+    /// <summary>Call under <see cref="_gate"/>. The order's contract is reported from then on.</summary>
+    private void TrackOrderContract(string basket, (string Symbol, string Exchange) contract)
     {
-        int signed = buy ? qty : -qty;
-        if (Position != 0 && Math.Sign(Position) != Math.Sign(signed))
-            ClosedPnl += (px - AvgPrice) * Math.Min(qty, Math.Abs(Position)) * Math.Sign(Position) * 50;
-        int next = Position + signed;
-        if (Position == 0 || Math.Sign(Position) == Math.Sign(signed)) AvgPrice = (AvgPrice * Math.Abs(Position) + px * qty) / Math.Abs(next == 0 ? 1 : next);
-        else if (next != 0 && Math.Sign(next) != Math.Sign(Position)) AvgPrice = px;
-        Position = next;
-        if (Position == 0) AvgPrice = 0;
+        _orderContracts[basket] = contract;
+        _positions.TryAdd(contract, new ContractPosition());
     }
 
-    private async Task SendPnl(bool snapshot, WebSocket? target = null)
+    /// <summary>Call under <see cref="_gate"/>.</summary>
+    private (string Symbol, string Exchange) ContractOf(string basket) => _orderContracts.GetValueOrDefault(basket, DefaultContract);
+
+    /// <summary>Call under <see cref="_gate"/>.</summary>
+    private void ApplyFill((string Symbol, string Exchange) contract, bool buy, int qty, double px)
+    {
+        if (!_positions.TryGetValue(contract, out var p)) _positions.Add(contract, p = new ContractPosition());
+        int signed = buy ? qty : -qty;
+        if (p.Net != 0 && Math.Sign(p.Net) != Math.Sign(signed))
+        {
+            double closed = (px - p.AvgPrice) * Math.Min(qty, Math.Abs(p.Net)) * Math.Sign(p.Net) * 50;
+            p.ClosedPnl += closed;
+            ClosedPnl += closed;
+        }
+        int next = p.Net + signed;
+        if (p.Net == 0 || Math.Sign(p.Net) == Math.Sign(signed)) p.AvgPrice = (p.AvgPrice * Math.Abs(p.Net) + px * qty) / Math.Abs(next == 0 ? 1 : next);
+        else if (next != 0 && Math.Sign(next) != Math.Sign(p.Net)) p.AvgPrice = px;
+        p.Net = next;
+        if (p.Net == 0) p.AvgPrice = 0;
+    }
+
+    /// <summary>Reports <paramref name="contract"/>'s position, or every known contract's when null, then the account.</summary>
+    private async Task SendPnl(bool snapshot, WebSocket? target = null, (string Symbol, string Exchange)? contract = null)
     {
         WebSocket[] targets;
         lock (_gate) targets = target != null ? new[] { target } : AllowConcurrentTradingSessions
@@ -561,36 +623,38 @@ internal sealed class FakeRithmicServer : IDisposable
         await _pnlSends.WaitAsync(_cts.Token);
         try
         {
-            int position, reported;
-            double averagePrice, closedPnl;
-            lock (_gate) (position, reported, averagePrice, closedPnl) = (Position, ReportedPositionOverride ?? Position, AvgPrice, ClosedPnl);
-            double open = (MarketPrice - averagePrice) * position * 50;
+            (string Symbol, string Exchange, int Reported, double AvgPrice, double Open, double ClosedPnl)[] rows;
+            double accountOpen, accountClosed;
+            int exposure;
+            lock (_gate)
+            {
+                rows = (contract is { } one ? new[] { one } : _positions.Keys.ToArray()).Select(key =>
+                {
+                    var p = _positions[key];
+                    int reported = key == DefaultContract && ReportedPositionOverride is { } overridden ? overridden : p.Net;
+                    return (key.Symbol, key.Exchange, reported, p.AvgPrice, (MarketPrice - p.AvgPrice) * p.Net * 50, p.ClosedPnl);
+                }).ToArray();
+                accountOpen = _positions.Values.Sum(p => (MarketPrice - p.AvgPrice) * p.Net * 50);
+                exposure = _positions.Values.Sum(p => Math.Abs(p.Net));
+                accountClosed = ClosedPnl;
+            }
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             foreach (var ws in targets)
             {
-                await Send(ws, new ProtoWriter().Int(154467, 450).Int(110121, snapshot ? 1 : 0).String(154008, "ACC1").String(110100, "ESZ6").String(110101, "CME")
-                    .Int(156967, reported).Double(154434, averagePrice).String(156961, open.ToString(inv)).Double(157955, closedPnl));
+                foreach (var row in rows)
+                    await Send(ws, new ProtoWriter().Int(154467, 450).Int(110121, snapshot ? 1 : 0).String(154008, "ACC1").String(110100, row.Symbol).String(110101, row.Exchange)
+                        .Int(156967, row.Reported).Double(154434, row.AvgPrice).String(156961, row.Open.ToString(inv)).Double(157955, row.ClosedPnl));
                 await Send(ws, new ProtoWriter().Int(154467, 451).Int(110121, snapshot ? 1 : 0).String(154008, "ACC1")
-                    .String(156970, (StartBalance + closedPnl).ToString("0.00", inv)).String(156971, (StartBalance + closedPnl).ToString("0.00", inv))
-                    .String(157015, (StartBalance + closedPnl - Math.Abs(position) * 500).ToString("0.00", inv)).String(156961, open.ToString("0.00", inv))
-                    .Double(157955, closedPnl).Double(157956, closedPnl + open));
+                    .String(156970, (StartBalance + accountClosed).ToString("0.00", inv)).String(156971, (StartBalance + accountClosed).ToString("0.00", inv))
+                    .String(157015, (StartBalance + accountClosed - exposure * 500).ToString("0.00", inv)).String(156961, accountOpen.ToString("0.00", inv))
+                    .Double(157955, accountClosed).Double(157956, accountClosed + accountOpen));
             }
         }
         finally { _pnlSends.Release(); }
     }
 
+    /// <summary>Reports every known contract's current position and the account, as after a change without a fill.</summary>
     public Task PublishPosition() => SendPnl(snapshot: false);
-
-    public async Task PublishPosition(string symbol, int net, string exchange = "CME")
-    {
-        WebSocket[] targets;
-        lock (_gate) targets = AllowConcurrentTradingSessions
-            ? _tradingSessions.Where(pair => pair.Value == 4 && pair.Key.State == WebSocketState.Open).Select(pair => pair.Key).ToArray()
-            : new[] { _pnlSocket! };
-        foreach (var ws in targets)
-            await Send(ws, new ProtoWriter().Int(154467, 450).String(154008, "ACC1")
-                .String(110100, symbol).String(110101, exchange).Int(156967, net));
-    }
 
     /// <summary>Manda una operación en vivo a las sesiones de cotizaciones suscriptas a ese contrato.</summary>
     public async Task PushTrade(string symbol, double price, int size, bool buy)
@@ -640,7 +704,7 @@ internal sealed class FakeRithmicServer : IDisposable
         lock (_gate)
         {
             Open[basket] = o;
-            _orderContracts[basket] = (symbol, exchange);
+            TrackOrderContract(basket, (symbol, exchange));
             if (orderSession is { } index) ws = _orderSessions[index];
             else _sessions.TryGetValue(2, out ws);
         }
@@ -657,6 +721,7 @@ internal sealed class FakeRithmicServer : IDisposable
     public async Task FillCanceledOrder(string basket, int quantity, double price)
     {
         (bool Buy, int Qty, double Price, int Type, string Tag) order;
+        (string Symbol, string Exchange) contract;
         WebSocket ws;
         int filled;
         lock (_gate)
@@ -667,17 +732,19 @@ internal sealed class FakeRithmicServer : IDisposable
             _filled[basket] = filled;
             if (filled == order.Qty) _canceledOrders.Remove(basket);
             ws = _sessions[2];
-            ApplyFill(order.Buy, quantity, price);
+            contract = ContractOf(basket);
+            ApplyFill(contract, order.Buy, quantity, price);
         }
         await Send(ws, Notify(352, 5, basket, order).Double(110307, price).Int(110308, quantity)
             .Int(154111, filled).Int(154112, order.Qty - filled));
-        await SendPnl(snapshot: false);
+        await SendPnl(snapshot: false, contract: contract);
     }
 
     public async Task FillOrder(string basket, int quantity, double price, bool includeQuantity = true,
         bool allOrderSessions = false)
     {
         (bool Buy, int Qty, double Price, int Type, string Tag) order;
+        (string Symbol, string Exchange) contract;
         WebSocket[] sockets;
         int filled;
         lock (_gate)
@@ -689,12 +756,13 @@ internal sealed class FakeRithmicServer : IDisposable
             if (filled == order.Qty) Open.Remove(basket);
             sockets = allOrderSessions ? _tradingSessions.Where(pair => pair.Value == 2 && pair.Key.State == WebSocketState.Open)
                 .Select(pair => pair.Key).ToArray() : new[] { _sessions[2] };
-            ApplyFill(order.Buy, quantity, price);
+            contract = ContractOf(basket);
+            ApplyFill(contract, order.Buy, quantity, price);
         }
         foreach (var ws in sockets)
             await Send(ws, Notify(352, 5, basket, order, includeQuantity).Double(110307, price).Int(110308, quantity)
                 .Int(154111, filled).Int(154112, order.Qty - filled));
-        await SendPnl(snapshot: false);
+        await SendPnl(snapshot: false, contract: contract);
     }
 
     public void FillWhileDisconnected(string basket, int quantity, double price)
@@ -705,7 +773,7 @@ internal sealed class FakeRithmicServer : IDisposable
             int filled = _filled.GetValueOrDefault(basket) + quantity;
             if (quantity <= 0 || filled >= order.Qty) throw new ArgumentOutOfRangeException(nameof(quantity));
             _filled[basket] = filled;
-            ApplyFill(order.Buy, quantity, price);
+            ApplyFill(ContractOf(basket), order.Buy, quantity, price);
         }
     }
 
@@ -741,7 +809,7 @@ internal sealed class FakeRithmicServer : IDisposable
         lock (_gate)
         {
             Open[basket] = (buy, qty, price, type, tag);
-            _orderContracts[basket] = ("ESZ6", "CME");
+            TrackOrderContract(basket, DefaultContract);
         }
     }
 
