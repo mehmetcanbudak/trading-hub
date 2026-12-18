@@ -254,13 +254,13 @@ public sealed partial class AccountsRithmicCloseRegressionTests
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         using var server = new FakeRithmicServer { MarketPrice = 100, CancelNotificationRelease = release };
         server.SeedPosition(true, 2, 100);
+        server.ReportContract("NQZ6");
         await server.PushOrder("es-protection", "external-stop", false, 2, 95, type: 4);
         await using var fixture = new AccountsCloseFixture(server);
         await fixture.StartAsync();
         var row = fixture.Position();
         fixture.Profile.AllowRealOrders = true;
         var nq = fixture.Chart("NQZ6", "NQZ6");
-        await server.PublishPosition("NQZ6", 0);
         await Until(() => nq.PositionReady && nq.OrdersReady);
         var order = OrderActions.Manual(nq, OrderTypes.Limit, OrderDirections.Buy, 1, 200);
         await Until(() => order.ExchangeOrderId.Length > 0);

@@ -1365,8 +1365,9 @@ public partial class BinanceBrokerTests : IDisposable
         fake.StallCancelOnceMs = 5000; // canceled at Binance, answer too late…
         fake.FailLookups = 1; // …and asking right away fails too
         OrderActions.Reprice(broker, exit, 59500m);
-        // The poll marks the handle Failed before it publishes the Modify error with the next change notification.
-        await Until(() => exit.State == OrderStates.Failed && errors.Any(e => e.Contains("replacement was not sent", StringComparison.Ordinal)));
+        // The poll marks the handle Failed before it publishes the Modify error with the next change notification. The 5 s
+        // stalled cancel, the 2 s request timeout and the next poll leave little of a 12 s wait on a loaded runner.
+        await Until(() => exit.State == OrderStates.Failed && errors.Any(e => e.Contains("replacement was not sent", StringComparison.Ordinal)), 30000);
         Assert.Equal(OrderStates.Failed, exit.State); // not a silent Canceled: the order is gone
         Assert.Equal(OrderStatus.Rejected, exit.Status);
         Assert.Contains(errors, e => e.Contains("replacement was not sent", StringComparison.Ordinal));
@@ -2151,6 +2152,183 @@ public partial class BinanceBrokerTests : IDisposable
         var buy = OrderActions.Manual(broker, OrderTypes.Market, OrderDirections.Buy, 0.01m);
         await Until(() => fake.Placed.Count(order => order.Side == "BUY") == 2, 30000);
         await broker.SendsIdle.WaitAsync(TimeSpan.FromSeconds(30)); // no dangling turn blocks the quit drain
+    }
+
+    /// <summary>A broker long <paramref name="quantity"/> through a filled market buy whose send turn was released.</summary>
+    private async Task<BinanceBroker> LongBrokerAsync(FakeBinance fake, decimal quantity)
+    {
+        var broker = Broker(fake);
+        await Until(() => broker.PositionReady && broker.OrdersReady);
+        var opening = OrderActions.Manual(broker, OrderTypes.Market, OrderDirections.Buy, quantity);
+        await Until(() => broker.Position.Volume == quantity && opening.ExchangeOrderId.Length > 0);
+        await broker.SendsIdle.WaitAsync(TimeSpan.FromSeconds(30));
+        return broker;
+    }
+
+    /// <summary>The requests waiting for an earlier reply are counted from the moment they are issued (the gesture status
+    /// shows them), and the count returns to zero once the replies arrived. (Port of the Tradovate send-turn test; here
+    /// Close position issues two requests, its cancel-all and its close order.)</summary>
+    [Fact]
+    public async Task Binance_requests_waiting_for_an_earlier_reply_are_counted_from_issue()
+    {
+        using var fake = new FakeBinance(futures: true);
+        using var broker = await LongBrokerAsync(fake, 0.01m);
+        var buyReply = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int holdNextPost = 1;
+        fake.BeforePostReply = async _ =>
+        {
+            if (Interlocked.Exchange(ref holdNextPost, 0) == 1) await buyReply.Task;
+        };
+        try
+        {
+            OrderActions.Manual(broker, OrderTypes.Market, OrderDirections.Buy, 0.01m);
+            Assert.Equal(0, broker.QueuedRequests);
+            OrderActions.Flatten(broker);
+            Assert.Equal(2, broker.QueuedRequests);
+        }
+        finally { buyReply.TrySetResult(); }
+        await Until(() => fake.Placed.Count(order => order.Side == "SELL") == 1, 30000);
+        await broker.SendsIdle.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal(0, broker.QueuedRequests);
+        Assert.Equal(new[] { ("BUY", 0.01m), ("BUY", 0.01m), ("SELL", 0.02m) }, fake.Placed.Select(order => (order.Side, order.Qty)));
+    }
+
+    /// <summary>A refused market sell in flight when Close position or Reverse is issued: the side and size come from the
+    /// confirmed position in the order's send turn, not from the expected position at issue. (Port of the Tradovate
+    /// send-turn test.)</summary>
+    [Theory]
+    [InlineData("0.01", "close")]   // expected flat at issue: the close still closes the long 0.01
+    [InlineData("0.02", "close")]   // expected short 0.01 at issue: the close sells the long 0.01 and reports the side change
+    [InlineData("0.02", "reverse")] // expected short 0.01 at issue: the reverse is refused with the side change
+    public async Task Binance_position_orders_choose_their_side_from_the_confirmed_position(string refusedText, string operation)
+    {
+        decimal refusedSell = decimal.Parse(refusedText, Inv);
+        using var fake = new FakeBinance(futures: true);
+        using var broker = await LongBrokerAsync(fake, 0.01m);
+        var refusal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int holdNextPost = 1;
+        fake.RejectPosts = 1;
+        fake.BeforePostReply = async _ =>
+        {
+            if (Interlocked.Exchange(ref holdNextPost, 0) == 1) await refusal.Task;
+        };
+        Order sell;
+        try
+        {
+            sell = OrderActions.Manual(broker, OrderTypes.Market, OrderDirections.Sell, refusedSell);
+            if (operation == "close") OrderActions.Flatten(broker);
+            else OrderActions.Reverse(broker);
+        }
+        finally { refusal.TrySetResult(); }
+        // Every request issued above has been answered or decided once its turn is released.
+        await broker.SendsIdle.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Equal(OrderStatus.Rejected, sell.Status);
+
+        if (operation == "close")
+        {
+            Assert.Equal(new[] { ("BUY", 0.01m, false), ("SELL", 0.01m, true) }, fake.Placed.Select(order => (order.Side, order.Qty, order.ReduceOnly)));
+            if (refusedSell == 0.02m) Assert.Contains(NativeSendTurns.CloseSideChangedMessage, broker.LastError);
+            await Until(() => broker.Position.Volume == 0);
+        }
+        else
+        {
+            Assert.Contains(NativeSendTurns.ReverseSideChangedMessage, broker.LastError);
+            Assert.Equal(new[] { ("BUY", 0.01m) }, fake.Placed.Select(order => (order.Side, order.Qty)));
+            Assert.Equal(0.01m, broker.Position.Volume);
+        }
+    }
+
+    /// <summary>An amendment of an entry order (it adds exposure) waits for earlier replies without the reducing bound: a
+    /// later bounded cancel has already given up waiting and been sent while the amendment still waits. (Port of the
+    /// Tradovate send-turn test; Binance's bound is <see cref="NativeSendTurns.ReducingWait"/>, so it takes that long.)</summary>
+    [Fact]
+    public async Task Binance_entry_amendment_waits_for_earlier_replies_without_the_reducing_bound()
+    {
+        using var fake = new FakeBinance(futures: true);
+        using var broker = Broker(fake);
+        await Until(() => broker.PositionReady && broker.OrdersReady);
+        var entry = OrderActions.Manual(broker, OrderTypes.Limit, OrderDirections.Buy, 0.01m, 59000m);
+        var marker = OrderActions.Manual(broker, OrderTypes.Limit, OrderDirections.Buy, 0.01m, 58000m);
+        await Accepted(fake, entry);
+        await Accepted(fake, marker);
+        await broker.SendsIdle.WaitAsync(TimeSpan.FromSeconds(30));
+        string entryDelete = $"orderId={entry.ExchangeOrderId} ", markerDelete = $"orderId={marker.ExchangeOrderId} ";
+
+        var buyReply = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var buyHeld = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int holdNextPost = 1, gaveUpAtMarker = -1;
+        bool amendedAtMarker = true;
+        fake.BeforePostReply = async _ =>
+        {
+            if (Interlocked.Exchange(ref holdNextPost, 0) != 1) return;
+            buyHeld.TrySetResult();
+            await buyReply.Task;
+        };
+        // Runs as each successful single-order cancel is answered, after the venue recorded it.
+        fake.BeforeDeleteReply = _ =>
+        {
+            var deletes = fake.Deletes;
+            if (Volatile.Read(ref gaveUpAtMarker) < 0 && deletes.Any(delete => delete.Contains(markerDelete, StringComparison.Ordinal)))
+            {
+                amendedAtMarker = deletes.Any(delete => delete.Contains(entryDelete, StringComparison.Ordinal));
+                Volatile.Write(ref gaveUpAtMarker, broker.GaveUpSends);
+            }
+            return Task.CompletedTask;
+        };
+        OrderActions.Manual(broker, OrderTypes.Market, OrderDirections.Buy, 0.01m);
+        await buyHeld.Task.WaitAsync(TimeSpan.FromSeconds(30)); // the buy's POST arrived, its reply is held
+        try
+        {
+            OrderActions.Reprice(broker, entry, 59001m);
+            await Until(() => broker.QueuedSends == 1); // the amendment waits behind the buy
+            broker.Cancel(marker);
+            // The marker cancel, issued after the amendment, gives up its bounded wait behind the unanswered buy and is sent.
+            await Until(() => Volatile.Read(ref gaveUpAtMarker) >= 0, 30000);
+            Assert.False(amendedAtMarker, "The entry amendment was sent while the earlier buy was unanswered.");
+            Assert.Equal(1, Volatile.Read(ref gaveUpAtMarker)); // only the marker's bounded wait gave up
+        }
+        finally { buyReply.TrySetResult(); }
+        await Until(() => fake.Placed.Any(order => order.Side == "BUY" && order.Price == 59001m), 30000);
+        await broker.SendsIdle.WaitAsync(TimeSpan.FromSeconds(30));
+        Assert.Contains(fake.Deletes, delete => delete.Contains(entryDelete, StringComparison.Ordinal));
+        Assert.Equal(1, broker.GaveUpSends);
+    }
+
+    /// <summary>Long 0.02 with a market sell of 0.01 still unanswered (Binance keeps both working): past its bound an
+    /// unconfirmed close never sends more than the position left if that sell executes. (Port of the Tradovate send-turn
+    /// test; Binance's bound is <see cref="NativeSendTurns.ReducingWait"/>, so it takes that long.)</summary>
+    [Fact]
+    public async Task Binance_unconfirmed_close_never_exceeds_the_position_left_by_an_unsettled_sell()
+    {
+        using var fake = new FakeBinance(futures: true);
+        using var broker = await LongBrokerAsync(fake, 0.02m);
+        // LastError is one slot that later polls may overwrite, so every published message is kept.
+        var errors = new ConcurrentQueue<string>();
+        broker.Changed += () =>
+        {
+            if (broker.LastError is { } e) errors.Enqueue(e);
+        };
+        fake.HoldMarketExecution = true; // the venue position stays long 0.02 while the sell works
+        var sellReply = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var sellHeld = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        int holdNextPost = 1;
+        fake.BeforePostReply = async _ =>
+        {
+            if (Interlocked.Exchange(ref holdNextPost, 0) != 1) return;
+            sellHeld.TrySetResult();
+            await sellReply.Task;
+        };
+        try
+        {
+            OrderActions.Manual(broker, OrderTypes.Market, OrderDirections.Sell, 0.01m);
+            await sellHeld.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            OrderActions.Flatten(broker);
+            await Until(() => fake.Placed.Count(order => order.Side == "SELL") == 2, 30000);
+            var close = fake.Placed.Where(order => order.Side == "SELL").Last();
+            Assert.Equal((0.01m, true), (close.Qty, close.ReduceOnly)); // at most 0.02 - 0.01, on the long side
+            await Until(() => errors.Any(e => e.Contains(NativeSendTurns.UnsettledMessage, StringComparison.Ordinal)), 30000);
+        }
+        finally { sellReply.TrySetResult(); }
     }
 }
 

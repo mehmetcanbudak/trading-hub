@@ -168,6 +168,9 @@ public sealed class ChartAlert
     /// <summary>The bar it last fired on, by identity, so a rebuild of the same bars never repeats that firing.</summary>
     internal ChartAlertBar FiredBar = ChartAlertBar.None;
 
+    /// <summary>What the latest evaluation saw, so a rebuild still checks the bars that closed after it.</summary>
+    internal ChartAlertEdge Seen = ChartAlertEdge.None;
+
     /// <summary>A saved value could not be read (for example an unknown name from a newer build): the alert is dropped.</summary>
     [System.Text.Json.Serialization.JsonIgnore, Newtonsoft.Json.JsonIgnore] internal bool Unreadable;
 
@@ -202,6 +205,7 @@ public sealed class ChartAlert
     {
         ArmedBar = StateBar = ClosedBar = -1;
         FiredBar = ChartAlertBar.None;
+        Seen = ChartAlertEdge.None;
         LastState = ClosedState = null;
         Generation = long.MinValue;
     }
@@ -281,6 +285,33 @@ internal readonly record struct ChartAlertBar(long Ticks, int Ordinal)
     public string EventId(string alertId) => Ordinal == 0
         ? string.Concat("chart:", alertId, ":", Ticks.ToString(CultureInfo.InvariantCulture))
         : string.Concat("chart:", alertId, ":", Ticks.ToString(CultureInfo.InvariantCulture), ":", Ordinal.ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>Opened after <paramref name="other"/> (bars of one build open in this order).</summary>
+    public bool IsAfter(ChartAlertBar other) => Ticks > other.Ticks || (Ticks == other.Ticks && Ordinal > other.Ordinal);
+}
+
+/// <summary>
+/// What an evaluation saw: the forming bar, the time of its latest print and the bars it belonged to (timeframe and price
+/// step), so that after a rebuild the bars that closed later can be told apart from the history the rebuild shows.
+/// </summary>
+internal readonly record struct ChartAlertEdge(ChartAlertBar Forming, long LastTicks, TradingHub.Data.ChartPeriod Period, int PriceStep)
+{
+    public static readonly ChartAlertEdge None = new(ChartAlertBar.None, long.MinValue, default, 0);
+
+    public static ChartAlertEdge Of(TradingHub.Data.CandleSeries series) =>
+        new(ChartAlertBar.Of(series, series.Count - 1), series[^1].LastTime.Ticks, series.Period, series.PriceStep);
+
+    /// <summary>
+    /// Bar <paramref name="bar"/> had not closed when this was seen: the bar after it opened later. Built the same way, that
+    /// is a bar after the one then forming; built another way (another timeframe or price step), a bar opening after the
+    /// latest print then seen. A bar opening at that very time may hold that print, so the bar before it counts as closed
+    /// then: history is never checked again, at worst such a close is not checked.
+    /// </summary>
+    public bool StillOpen(TradingHub.Data.CandleSeries series, int bar)
+    {
+        var next = ChartAlertBar.Of(series, bar + 1);
+        return series.Period == Period && series.PriceStep == PriceStep ? next.IsAfter(Forming) : next.Ticks > LastTicks;
+    }
 }
 
 /// <summary>Evaluation and line discovery for chart alerts (UI thread, after each model update).</summary>
@@ -761,8 +792,10 @@ public static class ChartAlertEngine
     /// still loading or being aggregated; an alert arms on the bar forming when first evaluated and only fires on a change
     /// observed after arming, so history and restarts never fire. When the candles are rebuilt (another timeframe or price
     /// step, loaded or extended history, a correction) every alert arms again on the forming bar: what the rebuilt history
-    /// shows is not a market move. Level-state conditions fire on the transition into the state; close alerts check each
-    /// bar closed since the last one checked. Once-alerts switch off when they fire; expired alerts are skipped.
+    /// shows is not a market move. A close alert still checks the bars that closed after its previous evaluation (in the
+    /// same tick as the rebuild, or while the rebuilt candles were aggregating): those closes are. Level-state conditions
+    /// fire on the transition into the state; close alerts check each bar closed since the last one checked. Once-alerts
+    /// switch off when they fire; expired alerts are skipped.
     /// </summary>
     public static List<ChartAlertFire> Evaluate(ChartModel model, DateTime nowUtc)
     {
@@ -771,6 +804,7 @@ public static class ChartAlertEngine
         int n = series.Count;
         if (n < 2 || model.Alerts.Count == 0 || model.Data.IsLoadingHistory || model.IsAggregating) return fired;
         int forming = n - 1;
+        var edge = ChartAlertEdge.Of(series);
         foreach (var a in model.Alerts)
         {
             if (!a.Active || a.IsExpired(nowUtc)) continue;
@@ -779,15 +813,24 @@ public static class ChartAlertEngine
             if (a.ArmedBar < 0 || a.Generation != model.HistoryGeneration)
             {
                 // armed now, or the candles were rebuilt since the last look: what was recorded on the old bars is not
-                // comparable, so it arms again (the bar it fired on is kept: the same bar never fires twice)
-                a.ArmedBar = forming;
+                // comparable, so it arms again (the bar it fired on is kept: the same bar never fires twice). A close alert
+                // that looked before arms on the first bar that had not closed then: the bars closing after that look are
+                // checked once each, as without the rebuild, and those closed before it are history.
+                int open = forming;
+                if (onClose && a.ArmedBar >= 0)
+                    while (open > 0 && forming - open < MaxClosedBarsPerEvaluation && a.Seen.StillOpen(series, open - 1)) open--;
+                // a level-state alert closing on the bar compares its first close with its state when armed, or, when a
+                // bar closed since its last look, with the state that look last recorded
+                bool? reference = open < forming ? a.ClosedState : level && onClose ? Check(model, a, forming) : null;
+                a.ArmedBar = open;
                 a.Generation = model.HistoryGeneration;
-                a.StateBar = a.ClosedBar = -1;
-                a.LastState = a.ClosedState = null;
-                // a level-state alert closing on the bar: its state when armed is the reference for the first close
-                if (level && onClose) a.ClosedState = Check(model, a, forming);
+                a.StateBar = -1;
+                a.ClosedBar = open - 1;
+                a.LastState = null;
+                a.ClosedState = reference;
             }
 
+            a.Seen = edge;
             ThrottleLineFollowing(model, a, nowUtc);
             if (onClose)
             {

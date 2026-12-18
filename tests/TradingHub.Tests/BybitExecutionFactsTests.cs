@@ -656,7 +656,9 @@ public sealed class BybitExecutionFactsTests : IDisposable
             allowed = false;
             await session.RefreshAsync();
             metadataRelease.TrySetResult();
-            await Observe(session, () => ordinary.Status == OrderStatus.Rejected);
+            // The refusal reaches the order before its placement settles; the published view (submission unknown)
+            // follows when the placement ends, so wait for that, as Placed does for an accepted order.
+            await Observe(session, () => ordinary.Status == OrderStatus.Rejected && !session.IsSending(ordinary));
             Assert.Equal(OrderStates.Failed, ordinary.State);
             Assert.Equal(OrderStatus.Rejected, ordinary.Status);
             Assert.Equal(string.Empty, ordinary.ExchangeOrderId);

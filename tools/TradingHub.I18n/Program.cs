@@ -169,6 +169,17 @@ static bool IsText(string key)
     var plain = Regex.Replace(key, @"\{\d+\}", " ").Trim();
     if (!Regex.IsMatch(plain, @"\p{L}{3}")) return false;
     if (Regex.IsMatch(plain, @"^(https?|wss?|file)://") || plain.Contains("/usr/") || plain.StartsWith("--")) return false;
+    // Wire formats: a JSON template (escaped opening brace, then a key or an array) or a raw HTTP response.
+    if (Regex.IsMatch(key, @"^\{\{\s*[""\[]") || key.StartsWith("HTTP/", StringComparison.Ordinal)) return false;
+    // A template without whitespace whose literal text holds path, query, key or file-name punctuation is a URL path,
+    // query string, storage key or file name ("{0}/kline?symbol={1}", "bybit:{0}:{1}", "{0}.{1}.tmp"), not a sentence.
+    // The holes are removed rather than spaced out, so the single-word rules below apply to what is actually written.
+    if (!key.Any(char.IsWhiteSpace) && Holes(key).Length > 0)
+    {
+        var compact = Regex.Replace(key, @"\{\d+\}", "");
+        var written = compact.EndsWith(':') ? compact[..^1] : compact;
+        if (Regex.IsMatch(written, @"[_./\\:=<>#@\[\]?&|;]")) return false;
+    }
     if (!plain.Contains(' '))
     {
         // A trailing colon marks a label ("Usage:"); a colon anywhere else is a protocol, a time or a key.

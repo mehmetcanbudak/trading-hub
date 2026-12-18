@@ -257,7 +257,7 @@ public class PivotPointLadders : ClosedBarStudy
     protected override void OnBarClosed(int bar)
     {
         var b = Bars[bar]; var calendar = Calendar(); long key = b.Key(calendar);
-        if (!_active) Begin(b, key, !StudyMath.IsPeriodOpening(Candle(bar), Frame(calendar)));
+        if (!_active) Begin(b, key, !StudyMath.IsPeriodOpening(Candle(bar), StudyMath.Frame(calendar)));
         else if (key != _key)
         {
             // the previous period is complete: its ladder is known now, at the first close of the new period
@@ -335,15 +335,6 @@ public class PivotPointLadders : ClosedBarStudy
             var d when d < TimeSpan.FromDays(7) => StudyCalendar.Month,
             _ => StudyCalendar.Year,
         },
-    };
-
-    private static StudyTimeFrame Frame(StudyCalendar calendar) => calendar switch
-    {
-        StudyCalendar.Week => StudyTimeFrame.Week,
-        StudyCalendar.Month => StudyTimeFrame.Month,
-        StudyCalendar.Quarter => StudyTimeFrame.Quarter,
-        StudyCalendar.Year => StudyTimeFrame.Year,
-        _ => StudyTimeFrame.Day,
     };
 }
 

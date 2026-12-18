@@ -344,24 +344,24 @@ public sealed class OrderContextAdmissionRegressionTests : IDisposable
         await Until(() => broker.ActiveOrders.Any(order => order.ExchangeOrderId.Length > 0));
         var nativeEntry = Assert.Single(broker.ActiveOrders);
         await server.FillOrder(nativeEntry.ExchangeOrderId, 1, 99);
-        await Until(() => runner.OwnPosition == 1 && broker.Position.Volume == 1);
-        await Until(() => nativeEntry.Canceled);
+        await Until(() => runner.OwnPosition == 1 && broker.Position.Volume == 1, LedgerBound);
+        await Until(() => nativeEntry.Canceled, LedgerBound);
         var positionRelease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         server.PositionUpdateRelease = positionRelease;
         Task secondFill = server.FillCanceledOrder(nativeEntry.ExchangeOrderId, 1, 99);
         try
         {
-            await Until(() => runner.OwnPosition == 2 && server.Position == 2 && broker.Position.Volume == 1,
+            await Until(() => runner.OwnPosition == 2 && server.Position == 2 && broker.Position.Volume == 1, LedgerBound,
                 () => $"Before close: owned={runner.OwnPosition}; ledger={runner.Ledger.Position}; native={broker.Position.Volume}; server={server.Position}; filled={nativeEntry.Filled}; state={nativeEntry.State}; stop={runner.StopReason}; error={broker.LastError}");
             runner.Stop(flatten: true);
-            await Until(() => runner.OwnPosition == 1 && server.Position == 1,
+            await Until(() => runner.OwnPosition == 1 && server.Position == 1, LedgerBound,
                 () => $"After bounded close: owned={runner.OwnPosition}; native={broker.Position.Volume}; server={server.Position}; closing={runner.IsClosing}; error={broker.LastError}");
             Assert.True(runner.IsClosing);
             Assert.Empty(runner.Ledger.Fills);
         }
         finally { positionRelease.TrySetResult(); }
-        await secondFill.WaitAsync(TimeSpan.FromSeconds(8));
-        await Until(() => broker.Position.Volume == 0 && runner.OwnPosition == 0 && !runner.IsClosing,
+        await secondFill.WaitAsync(LedgerBound);
+        await Until(() => broker.Position.Volume == 0 && runner.OwnPosition == 0 && !runner.IsClosing, LedgerBound,
             () => $"After native terminal reconciliation: owned={runner.OwnPosition}; native={broker.Position.Volume}; server={server.Position}; closing={runner.IsClosing}; error={broker.LastError}");
         Assert.Equal(0, server.Position);
         Assert.Equal(0m, LiveStore.LoadLedger(runner.Key, 1m).Position);
@@ -912,9 +912,21 @@ public sealed class OrderContextAdmissionRegressionTests : IDisposable
         return data;
     }
 
-    private static async Task Until(Func<bool> condition, Func<string>? diagnosis = null)
+    private static Task Until(Func<bool> condition, Func<string>? diagnosis = null) =>
+        Until(condition, TimeSpan.FromSeconds(8), diagnosis);
+
+    /// <summary>
+    /// The bound of <see cref="Partial_native_close_rechecks_remaining_owned_quantity_after_its_confirmed_terminal_fill"/>,
+    /// whose waits follow the runner's durable ledger projection of each fill. Under an fsync storm every durable write
+    /// takes seconds: a captured failure had the venue and the broker done well inside the 8 s bound while the projection
+    /// landed after it (I/O latency, not a race; see docs/en/correctness-program.md, flakes table). Production timing is
+    /// unchanged; only this fixture waits longer.
+    /// </summary>
+    private static readonly TimeSpan LedgerBound = TimeSpan.FromSeconds(30);
+
+    private static async Task Until(Func<bool> condition, TimeSpan bound, Func<string>? diagnosis = null)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(8);
+        var deadline = DateTime.UtcNow + bound;
         while (!condition() && DateTime.UtcNow < deadline) await Task.Delay(20);
         Assert.True(condition(), diagnosis?.Invoke() ?? "The owned native fixture did not publish the expected protection/order/position state.");
     }

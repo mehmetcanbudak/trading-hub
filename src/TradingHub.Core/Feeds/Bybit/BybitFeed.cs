@@ -43,6 +43,9 @@ public sealed class BybitFeed : IMarketDataFeed, ITickerStatsProvider, IKlineHis
         _connectWebSocket = connectWebSocket;
     }
 
+    /// <summary>Time between the application pings that keep a public socket open. Not a user setting; tests shorten it.</summary>
+    internal TimeSpan PingInterval { get; set; } = TimeSpan.FromSeconds(20);
+
     public string Id => _feedId;
     public string DisplayName => IsSpot ? "Bybit Spot" : "Bybit";
     public string Venue => "Bybit";
@@ -249,7 +252,7 @@ public sealed class BybitFeed : IMarketDataFeed, ITickerStatsProvider, IKlineHis
                     {
                         while (!pingCts.IsCancellationRequested && ws.State == WebSocketState.Open)
                         {
-                            await Task.Delay(TimeSpan.FromSeconds(20), pingCts.Token).ConfigureAwait(false);
+                            await Task.Delay(PingInterval, pingCts.Token).ConfigureAwait(false);
                             await ws.SendAsync("{\"op\":\"ping\"}"u8.ToArray(), WebSocketMessageType.Text, true, pingCts.Token).ConfigureAwait(false);
                         }
                     }

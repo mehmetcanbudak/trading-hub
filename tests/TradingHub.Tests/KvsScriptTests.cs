@@ -169,6 +169,27 @@ public sealed class KvsScriptTests : IDisposable
     }
 
     [Fact]
+    public void One_line_if_chains_may_nest_blocks_and_hold_braces_or_semicolons_in_strings()
+    {
+        var (nested, _) = Run("""
+            output step = histogram
+            output other = line
+            onBar {
+              if (bar_index < 4) { if (bar_index < 2) { step = 1 } else { step = 2 } } else { step = 3 }
+              if (bar_index == 0) { other = 1; if (close > 0) { other += 10 } other += 100 } else if (bar_index < 5) { other = 2 } else { if (bar_index > 7) { other = 9 } else { other = 8 } }
+              if (bar_index < 0) { alert("never; {x}") }
+            }
+            """, "Nested");
+        Assert.Equal(1m, Value(nested, 0, 0));
+        Assert.Equal(2m, Value(nested, 0, 3));
+        Assert.Equal(3m, Value(nested, 0, 4));
+        Assert.Equal(111m, Value(nested, 1, 0));
+        Assert.Equal(2m, Value(nested, 1, 4));
+        Assert.Equal(8m, Value(nested, 1, 6));
+        Assert.Equal(9m, Value(nested, 1, 8));
+    }
+
+    [Fact]
     public void Missing_aggressor_side_and_missing_recorded_depth_stay_missing_instead_of_zero()
     {
         var (indicator, _) = Run("""

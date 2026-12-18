@@ -29,8 +29,9 @@ internal static partial class Workspace
     /// their indicator keys moved to the copied indicators (<paramref name="copied"/>: old key → new key, null when that
     /// copy failed; keys not in it, such as an indicator that failed to load, stay as they are). Another instrument's
     /// alerts wait in <paramref name="parked"/> under <paramref name="oldInstrument"/>; the ones that waited for
-    /// <paramref name="newInstrument"/> come back. Lost: alerts on an indicator that could not be copied (its key would
-    /// now name another one).
+    /// <paramref name="newInstrument"/> come back. Alerts already waiting name the chart's indicators too, so they follow
+    /// the copies as well. Lost: alerts on an indicator that could not be copied (its key would now name another one),
+    /// also among those waiting.
     /// </summary>
     internal static (List<ChartAlert> Alerts, int Parked, int Resumed, int Lost) CarryChartAlerts(IReadOnlyList<ChartAlert>? old,
         IReadOnlyDictionary<string, string?> copied, bool instrumentChanged, string oldInstrument, string newInstrument,
@@ -38,6 +39,12 @@ internal static partial class Workspace
     {
         var alerts = new List<ChartAlert>();
         int parkedCount = 0, resumed = 0, lost = 0;
+        foreach (var (instrument, aside) in parked.ToList())
+        {
+            lost += aside.RemoveAll(a => !FollowCopiedIndicators(a, copied));
+            if (aside.Count == 0) parked.Remove(instrument);
+        }
+
         if (old is { Count: > 0 })
         {
             var carried = new List<ChartAlert>();

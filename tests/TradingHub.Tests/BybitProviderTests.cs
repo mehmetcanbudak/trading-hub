@@ -578,7 +578,9 @@ public sealed class BybitProviderTests : IDisposable
         await arrived.Task.WaitAsync(TimeSpan.FromSeconds(10));
         if (retire) session.Retire(); else permitted = false;
         release.TrySetResult();
-        await Observe(session, () => order.State == OrderStates.Failed);
+        // The refusal reaches the order before its placement settles; the published view (submission unknown) follows
+        // when the placement ends.
+        await Observe(session, () => order.State == OrderStates.Failed && !session.IsSending(order));
         Assert.Equal(OrderStatus.Rejected, order.Status);
         Assert.False(session.IsSubmissionUnknown(order));
         Assert.Same(order, Assert.Single(session.Orders));

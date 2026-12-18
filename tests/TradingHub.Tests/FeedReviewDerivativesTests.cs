@@ -43,11 +43,12 @@ public sealed class FeedReviewDerivativesTests : IDisposable
         using var data = new DerivativesData(Transport(BtcListing, binance, bybit));
         using var watch = data.WatchLiquidations("BTCUSDT");
         await bybit.Subscribed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        // Binance's window is observed first, so only the refusal itself announces the message awaited below.
+        await WaitForLiquidationsAsync(data, () => data.Liquidations("BTCUSDT", Clock.AddHours(-1), Clock.AddHours(1)).Windows.Any(w => w.VenueId == DerivativesData.Binance));
 
         bybit.SendServer("""{"success":false,"ret_msg":"Invalid symbol :[allLiquidation.BTCUSDT]","conn_id":"fixture","op":"subscribe"}""");
 
-        await WaitUntilAsync(() => data.Liquidations("BTCUSDT", Clock.AddHours(-1), Clock.AddHours(1)) is { Message: { } message } snapshot
-            && message.Contains("Invalid symbol") && snapshot.Windows.Any(w => w.VenueId == DerivativesData.Binance));
+        await WaitForLiquidationsAsync(data, () => data.Liquidations("BTCUSDT", Clock.AddHours(-1), Clock.AddHours(1)) is { Message: { } message } && message.Contains("Invalid symbol"));
         Assert.DoesNotContain(data.Liquidations("BTCUSDT", Clock.AddHours(-1), Clock.AddHours(1)).Windows, w => w.VenueId == DerivativesData.Bybit);
     }
 
@@ -63,7 +64,7 @@ public sealed class FeedReviewDerivativesTests : IDisposable
         await bybit.Subscribed.Task.WaitAsync(TimeSpan.FromSeconds(10));
         bybit.SendServer(BybitAccepted);
 
-        await WaitUntilAsync(() => data.Liquidations("BTCUSDT", Clock.AddHours(-1), Clock.AddHours(1)) is { Message: { } message } snapshot
+        await WaitForLiquidationsAsync(data, () => data.Liquidations("BTCUSDT", Clock.AddHours(-1), Clock.AddHours(1)) is { Message: { } message } snapshot
             && message.Contains("does not list BTCUSDT") && snapshot.Windows.Any(w => w.VenueId == DerivativesData.Bybit));
         Assert.DoesNotContain(data.Liquidations("BTCUSDT", Clock.AddHours(-1), Clock.AddHours(1)).Windows, w => w.VenueId == DerivativesData.Binance);
         lock (endpoints) Assert.DoesNotContain(endpoints, e => e.AbsolutePath.Contains("forceOrder"));
@@ -87,13 +88,13 @@ public sealed class FeedReviewDerivativesTests : IDisposable
         using var watch = data.WatchLiquidations("BTCUSDT");
         await bybit.Subscribed.Task.WaitAsync(TimeSpan.FromSeconds(10));
         bybit.SendServer(BybitAccepted);
-        await WaitUntilAsync(() => data.Liquidations("BTCUSDT", Clock.AddHours(-1), Clock.AddHours(1)).Windows.Count == 2);
+        await WaitForLiquidationsAsync(data, () => data.Liquidations("BTCUSDT", Clock.AddHours(-1), Clock.AddHours(1)).Windows.Count == 2);
 
         // A later print reaches us before an earlier one from the other venue.
         binance.SendServer($$$"""{"e":"forceOrder","o":{"s":"BTCUSDT","S":"SELL","q":"1","p":"100","ap":"100","z":"1","T":{{{Ms(Clock.AddSeconds(-30))}}}}}""");
-        await WaitUntilAsync(() => data.Liquidations("BTCUSDT", Clock.AddDays(-30), Clock.AddHours(1)).Events.Count == 4);
+        await WaitForLiquidationsAsync(data, () => data.Liquidations("BTCUSDT", Clock.AddDays(-30), Clock.AddHours(1)).Events.Count == 4);
         bybit.SendServer($$"""{"topic":"allLiquidation.BTCUSDT","data":[{"T":{{Ms(Clock.AddSeconds(-60))}},"s":"BTCUSDT","S":"Buy","v":"1","p":"100"}]}""");
-        await WaitUntilAsync(() => data.Liquidations("BTCUSDT", Clock.AddDays(-30), Clock.AddHours(1)).Events.Count == 5);
+        await WaitForLiquidationsAsync(data, () => data.Liquidations("BTCUSDT", Clock.AddDays(-30), Clock.AddHours(1)).Events.Count == 5);
 
         var events = data.Liquidations("BTCUSDT", Clock.AddDays(-30), Clock.AddHours(1)).Events;
         Assert.Equal(new[] { old.AddHours(13), Clock.AddHours(-2), Clock.AddHours(-1), Clock.AddSeconds(-60), Clock.AddSeconds(-30) }, events.Select(e => e.Time));
@@ -126,11 +127,5 @@ public sealed class FeedReviewDerivativesTests : IDisposable
         // History that reaches the start of the range is complete.
         var covered = await data.LoadFundingAsync(DerivativesData.Binance, "BTCUSDT", first.AddHours(-4), Clock, CancellationToken.None);
         Assert.Equal(OpenInterestAvailability.Available, covered.Availability);
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        while (!condition()) await Task.Delay(5, deadline.Token);
     }
 }

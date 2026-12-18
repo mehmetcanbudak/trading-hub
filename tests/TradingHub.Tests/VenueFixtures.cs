@@ -4,6 +4,7 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Threading.Channels;
 using TradingHub.Feeds;
+using TradingHub.Feeds.Derivatives;
 using TradingHub.Market;
 
 namespace TradingHub.Tests;
@@ -24,6 +25,22 @@ internal static class VenueFixtures
             Requests.Enqueue((request.RequestUri!, body));
             return respond(request, body);
         }
+    }
+
+    /// <summary>Re-checks <paramref name="condition"/> each time <paramref name="data"/> announces a liquidation change.</summary>
+    public static async Task WaitForLiquidationsAsync(DerivativesData data, Func<bool> condition)
+    {
+        // Never disposed: a notification already being raised may still release it after the handler is removed.
+        var changed = new SemaphoreSlim(0);
+        void OnChanged(string symbol) => changed.Release();
+        // Subscribed before the first check, so a change between a failed check and the wait still wakes it.
+        data.LiquidationsChanged += OnChanged;
+        try
+        {
+            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            while (!condition()) await changed.WaitAsync(deadline.Token);
+        }
+        finally { data.LiquidationsChanged -= OnChanged; }
     }
 
     public static Task NoDelay(TimeSpan delay, CancellationToken ct)

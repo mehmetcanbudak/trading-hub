@@ -37,7 +37,6 @@ public partial class SessionBackgrounds : Indicator
     [Display(Name = "Window 3", GroupName = "Visualization")] public bool ThirdEnabled { get; set; } = true;
     [Display(Name = "Opening and high/low range", GroupName = "Visualization")] public bool ShowRanges { get; set; } = true;
     [Display(Name = "Background opacity", GroupName = "Visualization"), Range(0, 80)] public int Opacity { get; set; } = 20;
-    private static bool Inside(TimeSpan t, TimeSpan start, TimeSpan end) => start == end || (start < end ? t >= start && t < end : t >= start || t < end);
     /// <summary>Drawing geometry through this bar, independent of the visible viewport; Partial never claims a complete session range.</summary>
     public WindowRange? DrawingRangeAt(int window, int bar) => window >= 0 && window < 3 && bar >= 0 && bar < _ranges[window].Count ? _ranges[window][bar] : null;
     protected override void OnRecalculate() { foreach (var list in _ranges) list.Clear(); }
@@ -49,15 +48,15 @@ public partial class SessionBackgrounds : Indicator
         for (int b = first; b <= bar; b++)
         {
             var c = GetCandle(b);
-            var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(c.Time, DateTimeKind.Utc), _timeZone);
+            var local = StudyMath.LocalTime(c.Time, _timeZone);
             int bits = 0;
             for (int k = 0; k < 3; k++)
             {
                 var (start, end) = Window(k); WindowRange? current = null;
-                if (Inside(local.TimeOfDay, start, end))
+                if (StudyMath.InLocalWindow(local.TimeOfDay, start, end))
                 {
                     bits |= 1 << k;
-                    var date = DateOnly.FromDateTime(local); if (start >= end && local.TimeOfDay < end) date = date.AddDays(-1);
+                    var date = StudyMath.WindowOpenDate(local, start, end);
                     bool partial = !c.CanCalculateCausally || (c.Quality & DataQuality.Partial) != 0 || (StudyMath.Coverage(c) & StudyCoverage.Incomplete) != 0;
                     current = b > 0 && _ranges[k][b - 1] is { } previous && previous.Date == date
                         ? previous with { High = Math.Max(previous.High, c.High), Low = Math.Min(previous.Low, c.Low), Partial = previous.Partial || partial }
@@ -214,7 +213,7 @@ public class KeyLevels : Indicator
             Take(_series[k, 3], code + " EQ"); Take(_closes[k], "P" + code + "C");
         }
         Take(_mondayHigh, "Mon H"); Take(_mondayLow, "Mon L");
-        decimal tick = InstrumentInfo?.TickSize is > 0 and var t ? t : 0.01m;
+        decimal tick = StudyMath.Tick(this);
         return named.GroupBy(x => FootprintStudyData.Nearest(x.Price, tick)).OrderByDescending(g => g.Key)
             .Select(g => (g.Key, string.Join(" / ", g.Select(x => TradingHub.Rendering.UiText.Tr(x.Name))) + " " + g.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), g.First().Color))
             .ToList();

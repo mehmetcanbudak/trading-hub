@@ -235,10 +235,24 @@ public sealed partial class DerivativesData : IDisposable
         public LiquidationStream(CancellationToken lifetime) => Cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
     }
 
-    /// <summary>Changes whenever a liquidation or connection window for the symbol is recorded.</summary>
+    /// <summary>Changes whenever a liquidation, connection window or stream message for the symbol is recorded.</summary>
     public long LiquidationGeneration(string symbol)
     {
         lock (_streams) return _streams.TryGetValue(symbol, out var s) ? Volatile.Read(ref s.Generation) : 0;
+    }
+
+    /// <summary>
+    /// Raised with the symbol after a watched symbol's liquidations, observed windows or stream message changed: the change
+    /// is already visible to <see cref="Liquidations"/> and <see cref="LiquidationGeneration"/>, and a recorded event or
+    /// window has already been appended to its day file. It runs on the stream's background thread outside every lock, so a
+    /// handler may read the snapshot; it should return promptly and not throw, since the stream's receive loop waits for it.
+    /// </summary>
+    public event Action<string>? LiquidationsChanged;
+
+    private void Changed(string symbol, LiquidationStream stream)
+    {
+        Interlocked.Increment(ref stream.Generation);
+        LiquidationsChanged?.Invoke(symbol);
     }
 
     /// <summary>Starts (or shares) the Binance and Bybit liquidation streams of one symbol; dispose to release.</summary>
@@ -288,7 +302,7 @@ public sealed partial class DerivativesData : IDisposable
         {
             lock (stream.Events) stream.Message = "Recorded liquidations could not be read; only live observations are shown: " + ex.Message;
         }
-        Interlocked.Increment(ref stream.Generation);
+        Changed(symbol, stream);
         if (ct.IsCancellationRequested) return;
         foreach (var venue in Venues) _ = Task.Run(() => RunAsync(symbol, venue, stream, ct));
     }
@@ -357,7 +371,7 @@ public sealed partial class DerivativesData : IDisposable
                     if (!instruments.Any(i => string.Equals(i.Symbol, symbol, StringComparison.OrdinalIgnoreCase)))
                     {
                         lock (stream.Events) stream.Message = $"{VenueName(venue)} does not list {symbol}; its liquidations are unknown.";
-                        Interlocked.Increment(ref stream.Generation);
+                        Changed(symbol, stream);
                         return;
                     }
                     listed = true;
@@ -422,6 +436,7 @@ public sealed partial class DerivativesData : IDisposable
             catch (Exception ex)
             {
                 lock (stream.Events) stream.Message = $"{VenueName(venue)} liquidations: {ex.Message}";
+                Changed(symbol, stream);
             }
             finally
             {
@@ -525,9 +540,9 @@ public sealed partial class DerivativesData : IDisposable
             while (index > 0 && stream.Events[index - 1].Time > liquidation.Time) index--;
             stream.Events.Insert(index, liquidation);
         }
-        Interlocked.Increment(ref stream.Generation);
         Append(symbol, stream, liquidation.Time, string.Join(",", "E", liquidation.Time.Ticks.ToString(CultureInfo.InvariantCulture), liquidation.VenueId,
             liquidation.Price.ToString(CultureInfo.InvariantCulture), liquidation.Quantity.ToString(CultureInfo.InvariantCulture), liquidation.LongLiquidated ? "L" : "S"));
+        Changed(symbol, stream);
     }
 
     private void OpenWindow(string symbol, LiquidationStream stream, string venue, DateTime from)
@@ -546,8 +561,8 @@ public sealed partial class DerivativesData : IDisposable
             else stream.Windows.Add(window);
             TrimLocked(stream, _utcNow());
         }
-        Interlocked.Increment(ref stream.Generation);
         Append(symbol, stream, from, string.Join(",", "W", venue, from.Ticks.ToString(CultureInfo.InvariantCulture), to.Ticks.ToString(CultureInfo.InvariantCulture)));
+        Changed(symbol, stream);
     }
 
     private string? DayFile(string symbol, DateTime day) => _root == null ? null
