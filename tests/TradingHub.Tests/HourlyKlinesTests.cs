@@ -254,6 +254,74 @@ public sealed class HourlyKlinesTests : IDisposable
     }
 
     [Fact]
+    public async Task ARefreshFromAVenueThatReanchoredItsCandlesKeepsEachCachedBarNoFreshBarOverlaps()
+    {
+        string? previousRoot = KlineHistory.CacheRoot;
+        KlineHistory.CacheRoot = Path.Combine(_root, "candles");
+        try
+        {
+            var month = ClosedMonth();
+            var hourly = new HourlySource((from, to) => Bars(from, to, TimeSpan.FromHours(1)));
+            await KlineHistory.LoadAsync(hourly, _instrument, month, month.AddDays(2), 60, 0, null, CancellationToken.None);
+            string path = Assert.Single(CacheFiles());
+            // A stale cache of the first two days (volume 42) on the hour, as an earlier session stored them.
+            var stored = Enumerable.Range(0, 48).Select(i =>
+                (month.AddHours(i), new TradeProvenance(DataQuality.Synthetic, 3600, _instrument.Key, 0, 0, true, 0))).ToList();
+            RewriteCache(path, Payload(stored, volume: 42), DateTime.UtcNow.AddDays(-3));
+            // The venue has since aged out the first day and re-anchored the second to half past the hour, declaring its
+            // hourly resolution, and serves nothing at 12:30 or 13:30.
+            var day = month.AddDays(1);
+            var missing = new[] { Ms(day.AddHours(12.5)), Ms(day.AddHours(13.5)) };
+            var reanchored = new HourlySource((_, _) => Bars(day.AddMinutes(30), month.AddDays(2), TimeSpan.FromHours(1),
+                new TradeProvenance(DataQuality.Synthetic, 3600, "reanchored-fixture", ObservedTradeCount: 0)).Where(bar => !missing.Contains(bar.OpenTimeMs)).ToList());
+
+            var loaded = await KlineHistory.LoadAsync(reanchored, _instrument, month, month.AddDays(2), 60, 0, null, CancellationToken.None);
+
+            Assert.Single(reanchored.Requests);
+            // The aged-out first day and the cached 13:00 bar between the two missing fresh bars overlap no fresh bar and are
+            // kept; every other cached bar of the second day yields to the fresh bar its hour overlaps, leaving gaps as gaps.
+            var kept = Enumerable.Range(0, 24).Select(hour => Ms(month.AddHours(hour))).Append(Ms(day.AddHours(13)));
+            var fresh = Enumerable.Range(0, 24).Select(hour => Ms(day.AddHours(hour + 0.5))).Except(missing);
+            Assert.Equal(kept.Concat(fresh).Order(), loaded.Select(bar => bar.OpenTimeMs));
+            Assert.All(loaded, bar => Assert.Equal(kept.Contains(bar.OpenTimeMs) ? 42m : 1m, bar.Volume));
+            Assert.All(loaded.Where(bar => bar.Volume == 1m), bar => Assert.Equal(1800, bar.Provenance.ResolutionOffsetSeconds));
+            reanchored.Unavailable = true;
+            Assert.Equal(loaded, await KlineHistory.LoadAsync(reanchored, _instrument, month, month.AddDays(2), 60, 0, null, CancellationToken.None));
+        }
+        finally { KlineHistory.CacheRoot = previousRoot; }
+    }
+
+    [Fact]
+    public async Task ATailRefreshFromAReanchoredVenueReplacesTheCachedBarStraddlingItsStartInsteadOfFailing()
+    {
+        string? previousRoot = KlineHistory.CacheRoot;
+        KlineHistory.CacheRoot = Path.Combine(_root, "candles");
+        try
+        {
+            // The current month is never closed, so each load refreshes the cached tail from two bars before its end.
+            var now = DateTime.UtcNow;
+            var month = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+            var end = month.AddDays(2).AddMinutes(15);
+            var hourly = new HourlySource((from, to) => Bars(from, to, TimeSpan.FromHours(1)));
+            await KlineHistory.LoadAsync(hourly, _instrument, month, end, 60, 0, null, CancellationToken.None);
+            // The venue now anchors its hours at half past: the refresh from 46:15 gets 46:30 and 47:30, and the cached 46:00
+            // bar that opened before the refresh overlaps the first of them.
+            var reanchored = new HourlySource((from, to) => Bars(from.AddMinutes(15), to, TimeSpan.FromHours(1),
+                new TradeProvenance(DataQuality.Synthetic, 3600, "reanchored-fixture", ObservedTradeCount: 0)));
+            var warnings = new List<string>();
+
+            var loaded = await KlineHistory.LoadAsync(reanchored, _instrument, month, end, 60, 0, null, CancellationToken.None, warnings.Add);
+
+            Assert.Equal((month.AddHours(46.25), end), Assert.Single(reanchored.Requests));
+            Assert.Empty(warnings);
+            var expected = Enumerable.Range(0, 46).Select(hour => Ms(month.AddHours(hour))).Concat(new[] { Ms(month.AddHours(46.5)), Ms(month.AddHours(47.5)) });
+            Assert.Equal(expected, loaded.Select(bar => bar.OpenTimeMs));
+            Assert.All(loaded, bar => Assert.False(bar.Provenance.IsPartial));
+        }
+        finally { KlineHistory.CacheRoot = previousRoot; }
+    }
+
+    [Fact]
     public async Task AMonthBeforeTheProvidersWindowIsNeitherFetchedNorCachedAsEmptyButAnOldCacheIsStillServed()
     {
         string? previousRoot = KlineHistory.CacheRoot;
