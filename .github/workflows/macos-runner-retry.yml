@@ -1,0 +1,37 @@
+name: Retry macOS job never acquired by a runner
+
+# GitHub cancels a hosted macOS arm64 job it cannot place on a runner ("The job was not acquired by Runner of type
+# hosted even after multiple attempts"), about 15 minutes after queuing and before any step runs. That is runner
+# capacity, not a test result, so that one job is re-run once. A job that started any step is never re-run here, so
+# real failures and flaky tests stay visible; runs cancelled as a whole (superseded by a newer push) are left alone.
+
+on:
+  workflow_run:
+    workflows: ['English translation validation']
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry-unacquired-macos:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Re-run the macOS job if no runner ever acquired it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          job="$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/1/jobs" --jq '
+            .jobs[] | select(.name == "macos-build-and-tests" and .conclusion == "cancelled"
+              and (.runner_name // "") == "" and ([.steps[]? | select(.status != "queued")] | length) == 0) | .id')"
+          if [ -z "$job" ]; then
+            echo "No unacquired macOS job in run $RUN_ID."
+            exit 0
+          fi
+          echo "Re-running macOS job $job of run $RUN_ID (never acquired by a hosted runner)."
+          gh run rerun "$RUN_ID" --repo "$REPO" --job "$job"

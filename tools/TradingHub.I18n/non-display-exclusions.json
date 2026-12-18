@@ -15,14 +15,6 @@
     "locations": "TradingHub.App/Windows/IndicatorsWindow.Library.cs:327",
     "reason": "Suffix of the default C# class name for an editable indicator copy. Generated identifiers stay English in every UI language."
   },
-  "ExecutionBenchmarks.{0}.VsArrival": {
-    "locations": "TradingHub.Indicators.Native/Library/ProfileLibraryStudies.cs:824",
-    "reason": "Stable persisted DataSeries id of the execution-benchmark arrival series (strategy/workspace identity), not a display label."
-  },
-  "ExecutionBenchmarks.{0}.VsVwap": {
-    "locations": "TradingHub.Indicators.Native/Library/ProfileLibraryStudies.cs:823",
-    "reason": "Stable persisted DataSeries id of the execution-benchmark window-VWAP series (strategy/workspace identity), not a display label."
-  },
   "Fee": {
     "locations": "TradingHub.Strategies/LivePortfolio.cs:1567 TradingHub.Strategies/LivePortfolio.cs:1572",
     "reason": "Existing imported-execution JSON property name, validated and decoded without renaming persisted records."
@@ -31,14 +23,6 @@
     "locations": "TradingHub.App/Services/IndicatorSourceCopies.cs:59",
     "reason": "Stable on-disk folder name for preserved previous copies, shown verbatim as a path. Translating it would scatter backups across language-specific folders."
   },
-  "KeyLevels.{0}.PriorClose": {
-    "locations": "TradingHub.Indicators.Native/SessionStudies.cs:136",
-    "reason": "Stable persisted DataSeries id of the Key levels prior-close series, not a display label."
-  },
-  "MultiVwap.{0}.{1}": {
-    "locations": "TradingHub.Indicators.Native/VwapStudies.cs:48",
-    "reason": "Stable persisted DataSeries id of the Multi-period VWAP band series (horizon and band), not a display label."
-  },
   "PORTFOLIO (closed trades; {0} accounting): net {1} · {2} trades · PF {3} · max drawdown {4} · ": {
     "locations": "TradingHub.App/Services/LiveRiskAgent.cs:242",
     "reason": "Inclusive extraction of the first concatenated model-input template in BuildPrompt. It is not a display label."
@@ -46,18 +30,6 @@
   "PORTFOLIO (closed trades; {0} accounting): net {1} · {2} trades · PF {3} · max drawdown {4} · Sharpe {5} · currently open {6}": {
     "locations": "TradingHub.App/Services/LiveRiskAgent.cs:242",
     "reason": "Complete concatenated model-input template in BuildPrompt. Assistant response language is selected separately from canonical input instructions."
-  },
-  "ProfileLevels.Poc.{0}@{1}": {
-    "locations": "TradingHub.Indicators.Native/Library/ProfileLibraryStudies.cs:425",
-    "reason": "Stable alert-level id (period kind and period start ticks) used to keep alerts attached across recalculation, not a display label."
-  },
-  "ProfileLevels.Vah.{0}@{1}": {
-    "locations": "TradingHub.Indicators.Native/Library/ProfileLibraryStudies.cs:426",
-    "reason": "Stable alert-level id (period kind and period start ticks) used to keep alerts attached across recalculation, not a display label."
-  },
-  "ProfileLevels.Val.{0}@{1}": {
-    "locations": "TradingHub.Indicators.Native/Library/ProfileLibraryStudies.cs:427",
-    "reason": "Stable alert-level id (period kind and period start ticks) used to keep alerts attached across recalculation, not a display label."
   },
   "State": {
     "locations": "TradingHub.Core/Data/IbHistoryCoordinator.cs:115",
@@ -74,26 +46,6 @@
   "local simulation": {
     "locations": "TradingHub.Core/Trading/OrderContext.cs:1305 TradingHub.Core/Trading/OrderContext.cs:169",
     "reason": "Simulation account-context environment identity. Preserve it rather than translating routing metadata."
-  },
-  "rithmic-position|{0}|{1}|{2}": {
-    "locations": "TradingHub.App/Services/AppServices.Rithmic.cs:75",
-    "reason": "Internal exact native-account-context, symbol and exchange broker-cache key. Preserve its stable partition prefix and separators rather than translating routing identity."
-  },
-  "session:{0}|{1}": {
-    "locations": "TradingHub.Core/Feeds/Rithmic/RithmicTrading.Close.cs:96 TradingHub.Core/Feeds/Rithmic/RithmicTrading.Close.cs:98",
-    "reason": "Private per-session fallback native-account admission partition when proven native account identity is unavailable. It is not a display label and must not merge unproven sessions by translation."
-  },
-  "symbol={0}&fromId={1}&limit=1000": {
-    "locations": "TradingHub.Core/Feeds/Binance/BinanceAccount.cs:260",
-    "reason": "Signed Binance trade-history query template. Payload keys and interpolation positions are broker protocol, not display text."
-  },
-  "{0}&fromId={1}&limit=1000": {
-    "locations": "TradingHub.Core/Feeds/Binance/BinanceAccount.cs:290",
-    "reason": "Signed Binance Spot per-order trade-history page query (symbol and orderId prefix plus fromId) used to read an order's executions before adoption. Payload keys and interpolation positions are broker protocol, not display text."
-  },
-  "{0}&startTime={1}&endTime={2}&limit=1000": {
-    "locations": "TradingHub.Core/Feeds/Binance/BinanceAccount.cs:302",
-    "reason": "Signed Binance USD-M per-order trade-history window query (symbol and orderId prefix plus a time range) used to read an order's executions before adoption. Payload keys and interpolation positions are broker protocol, not display text."
   },
   "unresolved endpoint": {
     "locations": "TradingHub.App/Services/AppServices.cs:711",
@@ -169,14 +121,6 @@
   },
   "Forbidden": {
     "locations": "TradingHub.App/Services/LocalApi/LocalMarketDataApi.cs:1033",
-    "reason": "Local market-data API protocol text (HTTP status phrases, header names, JSON error messages and log text for external tools); not shown in the Trading Hub UI."
-  },
-  "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ": {
-    "locations": "TradingHub.App/Services/LocalApi/LocalMarketDataApi.cs:788",
-    "reason": "Local market-data API protocol text (HTTP status phrases, header names, JSON error messages and log text for external tools); not shown in the Trading Hub UI."
-  },
-  "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {0}\r\n\r\n": {
-    "locations": "TradingHub.App/Services/LocalApi/LocalMarketDataApi.cs:788",
     "reason": "Local market-data API protocol text (HTTP status phrases, header names, JSON error messages and log text for external tools); not shown in the Trading Hub UI."
   },
   "Internal Server Error": {
@@ -387,42 +331,6 @@
     "locations": "TradingHub.App/Services/LocalApi/LocalMarketDataApi.cs:697",
     "reason": "Local market-data API protocol text (HTTP status phrases, header names, JSON error messages and log text for external tools); not shown in the Trading Hub UI."
   },
-  "{0}/api/v2/mix/market/account-long-short?symbol={1}&productType=USDT-FUTURES&period={2}": {
-    "locations": "TradingHub.Core/Feeds/Derivatives/DerivativesData.Venues.cs:534",
-    "reason": "Bitget public REST request URL (path and query parameters); protocol text, never shown in the Trading Hub UI."
-  },
-  "{0}/api/v2/mix/market/current-fund-rate?symbol={1}&productType=USDT-FUTURES": {
-    "locations": "TradingHub.Core/Feeds/Derivatives/DerivativesData.Venues.cs:461",
-    "reason": "Bitget public REST request URL (path and query parameters); protocol text, never shown in the Trading Hub UI."
-  },
-  "{0}/api/v2/mix/market/history-fund-rate?symbol={1}&productType=USDT-FUTURES&pageSize=100&pageNo={2}": {
-    "locations": "TradingHub.Core/Feeds/Derivatives/DerivativesData.Venues.cs:296",
-    "reason": "Bitget public REST request URL (path and query parameters); protocol text, never shown in the Trading Hub UI."
-  },
-  "{0}/api/v2/mix/market/open-interest?symbol={1}&productType=USDT-FUTURES": {
-    "locations": "TradingHub.Core/Feeds/Derivatives/DerivativesData.Venues.cs:371",
-    "reason": "Bitget public REST request URL (path and query parameters); protocol text, never shown in the Trading Hub UI."
-  },
-  "{0}/api/v2/mix/market/ticker?symbol={1}&productType=USDT-FUTURES": {
-    "locations": "TradingHub.Core/Feeds/Derivatives/DerivativesData.Venues.cs:460",
-    "reason": "Bitget public REST request URL (path and query parameters); protocol text, never shown in the Trading Hub UI."
-  },
-  "{0}/api/v5/public/funding-rate-history?instId={1}&limit=400": {
-    "locations": "TradingHub.Core/Feeds/Derivatives/DerivativesData.Venues.cs:282",
-    "reason": "OKX public REST request URL (path and query parameters); protocol text, never shown in the Trading Hub UI."
-  },
-  "{0}/api/v5/public/funding-rate-history?instId={1}&limit=400{2}": {
-    "locations": "TradingHub.Core/Feeds/Derivatives/DerivativesData.Venues.cs:282",
-    "reason": "OKX public REST request URL (path and query parameters); protocol text, never shown in the Trading Hub UI."
-  },
-  "{0}/api/v5/rubik/stat/contracts/long-short-account-ratio-contract?instId={1}&period={2}&begin={3}&end={4}&limit=100": {
-    "locations": "TradingHub.Core/Feeds/Derivatives/DerivativesData.Venues.cs:526",
-    "reason": "OKX public REST request URL (path and query parameters); protocol text, never shown in the Trading Hub UI."
-  },
-  "{0}/api/v5/rubik/stat/contracts/open-interest-history?instId={1}&period={2}&begin={3}&end={4}&limit=100": {
-    "locations": "TradingHub.Core/Feeds/Derivatives/DerivativesData.Venues.cs:362",
-    "reason": "OKX public REST request URL (path and query parameters); protocol text, never shown in the Trading Hub UI."
-  },
   "Software": {
     "locations": "TradingHub.App/Controls/SkiaView.cs:92",
     "reason": "Rendering backend identifier written into the opt-in TRADINGHUB_FRAME_LOG diagnostic CSV (matches Avalonia's backend name), not a display label."
@@ -434,14 +342,6 @@
   "note,{0},\"{1}\"": {
     "locations": "TradingHub.App/Services/RenderingDiagnostics.cs:109",
     "reason": "CSV record format of the opt-in frame-timing diagnostic file; column grammar must stay stable for the analysis scripts. Not shown in the UI."
-  },
-  "os={0};cores={1};continuous={2}": {
-    "locations": "TradingHub.App/Services/RenderingDiagnostics.cs:85",
-    "reason": "Machine-readable environment header of the opt-in frame-timing diagnostic CSV. Not shown in the UI."
-  },
-  "{0}:{1}x{2}@{3};window={4}x{5}": {
-    "locations": "TradingHub.App/Services/RenderingDiagnostics.cs:121",
-    "reason": "Machine-readable screen/window note in the opt-in frame-timing diagnostic CSV. Not shown in the UI."
   },
   "{0}='{1}' ignored: use metal, opengl or software. The default rendering order is kept.": {
     "locations": "TradingHub.App/Services/RenderingDiagnostics.cs:32",

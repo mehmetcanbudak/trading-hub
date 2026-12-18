@@ -311,10 +311,6 @@
     "es": ". El PnL de los contratos USDT lo informa el proveedor; el patrimonio de la billetera corresponde a toda la cuenta UTA en USD. {0}",
     "zh-CN": ". USDT 合约盈亏由提供商报告；钱包净值为整个 UTA 账户以 USD 计价的净值。{0}"
   },
-  ".m{0}.thc": {
-    "es": ".m{0}.thc",
-    "zh-CN": ".m{0}.thc"
-  },
   "// Editable copy of {0}. The built-in remains unchanged.\n// Source attribution: {1}\n": {
     "es": "// Editable copy of {0}. The built-in remains unchanged.\n// Source attribution: {1}\n",
     "zh-CN": "// Editable copy of {0}. The built-in remains unchanged.\n// Source attribution: {1}\n"
@@ -334,10 +330,6 @@
   "/d /v:off /s /k \"\"{0}\" /login\"": {
     "es": "/d /v:off /s /k \"\"{0}\" /login\"",
     "zh-CN": "/d /v:off /s /k \"\"{0}\" /login\""
-  },
-  "/futures/data/openInterestHist?symbol={0}&period=5m&limit=500&startTime={1}&endTime={2}": {
-    "es": "/futures/data/openInterestHist?symbol={0}&period=5m&limit=500&startTime={1}&endTime={2}",
-    "zh-CN": "/futures/data/openInterestHist?symbol={0}&period=5m&limit=500&startTime={1}&endTime={2}"
   },
   "1 filled today": {
     "es": "1 ejecutada hoy",
@@ -4395,14 +4387,6 @@
     "es": "HMA (Hull)",
     "zh-CN": "HMA (Hull)"
   },
-  "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: {0}\r\nConnection: close\r\n\r\n": {
-    "es": "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: {0}\r\nConnection: close\r\n\r\n",
-    "zh-CN": "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: {0}\r\nConnection: close\r\n\r\n"
-  },
-  "HTTP/1.1 400 Bad Request\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: {0}\r\nConnection: close\r\n\r\n": {
-    "es": "HTTP/1.1 400 Bad Request\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: {0}\r\nConnection: close\r\n\r\n",
-    "zh-CN": "HTTP/1.1 400 Bad Request\r\nContent-Type: text/plain; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: {0}\r\nConnection: close\r\n\r\n"
-  },
   "Had a position (long {0}): waiting for {1} to confirm its position and working orders before trading": {
     "es": "Tenía una posición (largo {0}): esperando que {1} confirme su posición y órdenes activas antes de operar",
     "zh-CN": "原有多头仓位 {0}：等待 {1} 确认仓位和活动订单后再交易"
@@ -5254,10 +5238,6 @@
   "Kept protection belongs to another verified account. Restore that account or remove the old strategy before creating a separate run.": {
     "es": "La protección conservada pertenece a otra cuenta verificada. Restablecé esa cuenta o eliminá la estrategia anterior antes de crear una ejecución independiente.",
     "zh-CN": "保留的保护属于另一个已验证账户。请恢复该账户，或移除旧策略后再创建独立运行。"
-  },
-  "KeyLevels.{0}.{1}": {
-    "es": "KeyLevels.{0}.{1}",
-    "zh-CN": "KeyLevels.{0}.{1}"
   },
   "Keyboard help · ?": {
     "es": "Ayuda del teclado · ?",
@@ -6162,14 +6142,6 @@
   "Múltiplo de ATR para el stop": {
     "es": "Múltiplo de ATR para el stop",
     "zh-CN": "止损的 ATR 倍数"
-  },
-  "NakedPoc.{0}.Above": {
-    "es": "NakedPoc.{0}.Above",
-    "zh-CN": "NakedPoc.{0}.Above"
-  },
-  "NakedPoc.{0}.Below": {
-    "es": "NakedPoc.{0}.Below",
-    "zh-CN": "NakedPoc.{0}.Below"
   },
   "Native account identity reconciliation failed: ": {
     "es": "Falló la conciliación de la identidad de la cuenta nativa: ",
@@ -10723,10 +10695,6 @@
     "es": "Días operados",
     "zh-CN": "交易天数"
   },
-  "TradingHub.NotificationPayload/{0}\u0000{1}\u0000{2}\u0000{3}\u0000{4}": {
-    "es": "TradingHub.NotificationPayload/{0}\u0000{1}\u0000{2}\u0000{3}\u0000{4}",
-    "zh-CN": "TradingHub.NotificationPayload/{0}\u0000{1}\u0000{2}\u0000{3}\u0000{4}"
-  },
   "TradingView HTTP request failed": {
     "es": "Falló la solicitud HTTP de TradingView",
     "zh-CN": "TradingView HTTP 请求失败"
@@ -10906,10 +10874,6 @@
   "Triple Bollinger: {0}": {
     "es": "Bollinger triple: {0}",
     "zh-CN": "三重 Bollinger：{0}"
-  },
-  "TripleBB.{0}.{1}": {
-    "es": "TripleBB.{0}.{1}",
-    "zh-CN": "TripleBB.{0}.{1}"
   },
   "Truncated IB depth route.": {
     "es": "Ruta de profundidad IB truncada.",
@@ -11567,14 +11531,6 @@
     "es": "aggregate-provenance-v1:{0}:{1}",
     "zh-CN": "aggregate-provenance-v1:{0}:{1}"
   },
-  "algoType=CONDITIONAL&symbol={0}&side=BUY&type=STOP_MARKET&quantity={1}&triggerPrice={2}": {
-    "es": "algoType=CONDITIONAL&symbol={0}&side=BUY&type=STOP_MARKET&quantity={1}&triggerPrice={2}",
-    "zh-CN": "algoType=CONDITIONAL&symbol={0}&side=BUY&type=STOP_MARKET&quantity={1}&triggerPrice={2}"
-  },
-  "algoType=CONDITIONAL&symbol={0}&side=SELL&type=STOP_MARKET&quantity={1}&triggerPrice={2}": {
-    "es": "algoType=CONDITIONAL&symbol={0}&side=SELL&type=STOP_MARKET&quantity={1}&triggerPrice={2}",
-    "zh-CN": "algoType=CONDITIONAL&symbol={0}&side=SELL&type=STOP_MARKET&quantity={1}&triggerPrice={2}"
-  },
   "all except {0}": {
     "es": "todas excepto {0}",
     "zh-CN": "除 {0} 外全部"
@@ -11607,29 +11563,9 @@
     "es": "poder de compra informado por {0}",
     "zh-CN": "由 {0} 报告的购买力"
   },
-  "bybit-retired|{0}|{1}": {
-    "es": "bybit-retired|{0}|{1}",
-    "zh-CN": "bybit-retired|{0}|{1}"
-  },
-  "bybit-unresolved|{0}|{1}": {
-    "es": "bybit-unresolved|{0}|{1}",
-    "zh-CN": "bybit-unresolved|{0}|{1}"
-  },
   "bybit-{0}-{1}-{2}": {
     "es": "bybit-{0}-{1}-{2}",
     "zh-CN": "bybit-{0}-{1}-{2}"
-  },
-  "bybit:{0}:{1}": {
-    "es": "bybit:{0}:{1}",
-    "zh-CN": "bybit:{0}:{1}"
-  },
-  "bybit:{0}:{1}:{2}:{3}": {
-    "es": "bybit:{0}:{1}:{2}:{3}",
-    "zh-CN": "bybit:{0}:{1}:{2}:{3}"
-  },
-  "bybit|{0}|{1}": {
-    "es": "bybit|{0}|{1}",
-    "zh-CN": "bybit|{0}|{1}"
   },
   "cTrader Open API bid quotes; executed volume and aggressor side are unavailable": {
     "es": "Cotizaciones bid de cTrader Open API; el volumen ejecutado y el lado agresor no están disponibles",
@@ -11646,22 +11582,6 @@
   "calendar-month spacing inferred": {
     "es": "espaciado por meses naturales inferido",
     "zh-CN": "按自然月的间隔为推断值"
-  },
-  "category=linear&settleCoin=USDT&execType=Trade&startTime={0}&endTime={1}&limit=100": {
-    "es": "category=linear&settleCoin=USDT&execType=Trade&startTime={0}&endTime={1}&limit=100",
-    "zh-CN": "category=linear&settleCoin=USDT&execType=Trade&startTime={0}&endTime={1}&limit=100"
-  },
-  "category=linear&settleCoin=USDT&execType=Trade&startTime={0}&endTime={1}&limit=100{2}": {
-    "es": "category=linear&settleCoin=USDT&execType=Trade&startTime={0}&endTime={1}&limit=100{2}",
-    "zh-CN": "category=linear&settleCoin=USDT&execType=Trade&startTime={0}&endTime={1}&limit=100{2}"
-  },
-  "category=linear&startTime={0}&endTime={1}&limit=100": {
-    "es": "category=linear&startTime={0}&endTime={1}&limit=100",
-    "zh-CN": "category=linear&startTime={0}&endTime={1}&limit=100"
-  },
-  "category=linear&symbol={0}{1}&limit=50": {
-    "es": "category=linear&symbol={0}{1}&limit=50",
-    "zh-CN": "category=linear&symbol={0}{1}&limit=50"
   },
   "compact aggregates ({0}s)": {
     "es": "agregados compactados ({0}s)",
@@ -11743,10 +11663,6 @@
     "es": "global using System;\nglobal using System.Collections.Generic;\nglobal using System.Linq;\nglobal using Q = QuanTAlib;\nglobal using CrossColor = System.Drawing.Color;\nglobal using CrossColors = System.Drawing.Color;\nglobal using CrossKey = Avalonia.Input.Key;\nglobal using CrossKeyEventArgs = Avalonia.Input.KeyEventArgs;\nglobal using CrossSolidBrush = TradingHub.Common.UniversalSolidBrush;\nglobal using CrossPen = TradingHub.Common.UniversalPen;\nglobal using CrossPens = TradingHub.Common.UniversalPens;",
     "zh-CN": "global using System;\nglobal using System.Collections.Generic;\nglobal using System.Linq;\nglobal using Q = QuanTAlib;\nglobal using CrossColor = System.Drawing.Color;\nglobal using CrossColors = System.Drawing.Color;\nglobal using CrossKey = Avalonia.Input.Key;\nglobal using CrossKeyEventArgs = Avalonia.Input.KeyEventArgs;\nglobal using CrossSolidBrush = TradingHub.Common.UniversalSolidBrush;\nglobal using CrossPen = TradingHub.Common.UniversalPen;\nglobal using CrossPens = TradingHub.Common.UniversalPens;"
   },
-  "ib:{0}:calendar-roll:NY18": {
-    "es": "ib:{0}:calendar-roll:NY18",
-    "zh-CN": "ib:{0}:calendar-roll:NY18"
-  },
   "includes estimates": {
     "es": "incluye estimaciones",
     "zh-CN": "包含估算值"
@@ -11783,10 +11699,6 @@
     "es": "en vivo · {0} · {1} · contabilidad {2}",
     "zh-CN": "实盘 · {0} · {1} · {2}核算"
   },
-  "local:{0}:{1}": {
-    "es": "local:{0}:{1}",
-    "zh-CN": "local:{0}:{1}"
-  },
   "long {0} {1}": {
     "es": "largo {0} {1}",
     "zh-CN": "多头 {0} {1}"
@@ -11802,10 +11714,6 @@
   "manual recovery required": {
     "es": "se requiere recuperación manual",
     "zh-CN": "需要手动恢复"
-  },
-  "mcp__{0}__{1}": {
-    "es": "mcp__{0}__{1}",
-    "zh-CN": "mcp__{0}__{1}"
   },
   "missing or stale": {
     "es": "faltante o desactualizado",
@@ -11838,10 +11746,6 @@
   "non-executable composite data; Binance-only DOM": {
     "es": "datos compuestos no ejecutables; DOM solo de Binance",
     "zh-CN": "不可用于执行交易的复合数据；DOM 仅支持 Binance"
-  },
-  "notification:{0}:{1}": {
-    "es": "notification:{0}:{1}",
-    "zh-CN": "notification:{0}:{1}"
   },
   "open {0} · includes estimates": {
     "es": "abierto {0} · incluye estimaciones",
@@ -11882,14 +11786,6 @@
   "profile-logical-rows-v5;period={0};source={1};group={2};effective={3};va={4};outer={5};estimate={6};inferred={7};session={8};tick={9}": {
     "es": "profile-logical-rows-v5;period={0};source={1};group={2};effective={3};va={4};outer={5};estimate={6};inferred={7};session={8};tick={9}",
     "zh-CN": "profile-logical-rows-v5;period={0};source={1};group={2};effective={3};va={4};outer={5};estimate={6};inferred={7};session={8};tick={9}"
-  },
-  "profile-logical-rows-v5;period={0};source={1};group={2};effective={3};va={4};outer={5};estimate={6};inferred={7};session={8};zone={9};tick={10}": {
-    "es": "profile-logical-rows-v5;period={0};source={1};group={2};effective={3};va={4};outer={5};estimate={6};inferred={7};session={8};zone={9};tick={10}",
-    "zh-CN": "profile-logical-rows-v5;period={0};source={1};group={2};effective={3};va={4};outer={5};estimate={6};inferred={7};session={8};zone={9};tick={10}"
-  },
-  "projects.{0}.trust_level": {
-    "es": "projects.{0}.trust_level",
-    "zh-CN": "projects.{0}.trust_level"
   },
   "public market data · no account": {
     "es": "datos públicos de mercado · sin cuenta",
@@ -11954,10 +11850,6 @@
   "stop limit": {
     "es": "stop límite",
     "zh-CN": "止损限价单"
-  },
-  "symbol={0}&origClientOrderId={1}": {
-    "es": "symbol={0}&origClientOrderId={1}",
-    "zh-CN": "symbol={0}&origClientOrderId={1}"
   },
   "synthetic candle estimate": {
     "es": "estimación de velas sintéticas",
@@ -12371,30 +12263,6 @@
     "es": "{0}% ganadoras",
     "zh-CN": "胜率 {0}%"
   },
-  "{0}-{1}.depth": {
-    "es": "{0}-{1}.depth",
-    "zh-CN": "{0}-{1}.depth"
-  },
-  "{0}.{1}.repair": {
-    "es": "{0}.{1}.repair",
-    "zh-CN": "{0}.{1}.repair"
-  },
-  "{0}.{1}.restore.tmp": {
-    "es": "{0}.{1}.restore.tmp",
-    "zh-CN": "{0}.{1}.restore.tmp"
-  },
-  "{0}.{1}.tmp": {
-    "es": "{0}.{1}.tmp",
-    "zh-CN": "{0}.{1}.tmp"
-  },
-  "{0}.{1}.upgrade": {
-    "es": "{0}.{1}.upgrade",
-    "zh-CN": "{0}.{1}.upgrade"
-  },
-  "{0}.{1}m.{2}.bin": {
-    "es": "{0}.{1}m.{2}.bin",
-    "zh-CN": "{0}.{1}m.{2}.bin"
-  },
   "{0}: IB data supports only MNQ, MES, M2K, MYM, NQ, ES, RTY and YM.": {
     "es": "{0}: los datos IB solo admiten MNQ, MES, M2K, MYM, NQ, ES, RTY y YM.",
     "zh-CN": "{0}：IB 数据仅支持 MNQ、MES、M2K、MYM、NQ、ES、RTY 和 YM。"
@@ -12450,14 +12318,6 @@
   "{0}: {1}. Original authors and license terms are retained; see Trading Hub LICENSE and THIRD_PARTY_NOTICES.md.": {
     "es": "{0}: {1}. Se conservan los autores originales y los términos de licencia; consulta LICENSE y THIRD_PARTY_NOTICES.md de Trading Hub.",
     "zh-CN": "{0}: {1}。保留原作者署名及许可条款；请参阅 Trading Hub 的 LICENSE 和 THIRD_PARTY_NOTICES.md。"
-  },
-  "{0}:{1}:bid-quote": {
-    "es": "{0}:{1}:bid-quote",
-    "zh-CN": "{0}:{1}:bid-quote"
-  },
-  "{0}:{1}:candles": {
-    "es": "{0}:{1}:candles",
-    "zh-CN": "{0}:{1}:candles"
   },
   "{0}; effective price row {1}{2}": {
     "es": "{0}; fila de precio efectiva {1}{2}",
@@ -14655,10 +14515,6 @@
     "es": "Área de valor (VAL a VAH)",
     "zh-CN": "价值区（VAL 至 VAH）"
   },
-  "closed-profile-rows-v1;frame={0};row={1};effective={2};estimate={3};inferred={4};va={5};outer={6};zone={7}": {
-    "es": "closed-profile-rows-v1;frame={0};row={1};effective={2};estimate={3};inferred={4};va={5};outer={6};zone={7}",
-    "zh-CN": "closed-profile-rows-v1;frame={0};row={1};effective={2};estimate={3};inferred={4};va={5};outer={6};zone={7}"
-  },
   "Candles and patterns": {
     "es": "Velas y patrones",
     "zh-CN": "K线与形态"
@@ -15075,33 +14931,9 @@
     "es": " · datos públicos · sin cuenta",
     "zh-CN": " · 公开数据 · 无需账户"
   },
-  "/api/v1/contract/kline/{0}?interval=Min{1}&start={2}&end={3}": {
-    "es": "/api/v1/contract/kline/{0}?interval=Min{1}&start={2}&end={3}",
-    "zh-CN": "/api/v1/contract/kline/{0}?interval=Min{1}&start={2}&end={3}"
-  },
-  "/api/v2/mix/market/history-candles?symbol={0}&productType=USDT-FUTURES&granularity={1}&endTime={2}&limit=200": {
-    "es": "/api/v2/mix/market/history-candles?symbol={0}&productType=USDT-FUTURES&granularity={1}&endTime={2}&limit=200",
-    "zh-CN": "/api/v2/mix/market/history-candles?symbol={0}&productType=USDT-FUTURES&granularity={1}&endTime={2}&limit=200"
-  },
-  "/api/v2/public/get_tradingview_chart_data?instrument_name={0}&start_timestamp={1}&end_timestamp={2}&resolution={3}": {
-    "es": "/api/v2/public/get_tradingview_chart_data?instrument_name={0}&start_timestamp={1}&end_timestamp={2}&resolution={3}",
-    "zh-CN": "/api/v2/public/get_tradingview_chart_data?instrument_name={0}&start_timestamp={1}&end_timestamp={2}&resolution={3}"
-  },
-  "/api/v2/spot/market/history-candles?symbol={0}&granularity={1}&endTime={2}&limit=200": {
-    "es": "/api/v2/spot/market/history-candles?symbol={0}&granularity={1}&endTime={2}&limit=200",
-    "zh-CN": "/api/v2/spot/market/history-candles?symbol={0}&granularity={1}&endTime={2}&limit=200"
-  },
   "/api/v5/market/history-candles?instId={0}&bar={1}m&after={2}&limit=100": {
     "es": "/api/v5/market/history-candles?instId={0}&bar={1}m&after={2}&limit=100",
     "zh-CN": "/api/v5/market/history-candles?instId={0}&bar={1}m&after={2}&limit=100"
-  },
-  "/products/{0}/candles?granularity={1}&start={2}&end={3}": {
-    "es": "/products/{0}/candles?granularity={1}&start={2}&end={3}",
-    "zh-CN": "/products/{0}/candles?granularity={1}&start={2}&end={3}"
-  },
-  "/ws/{0}@forceOrder": {
-    "es": "/ws/{0}@forceOrder",
-    "zh-CN": "/ws/{0}@forceOrder"
   },
   "; missing: ": {
     "es": "; faltan: ",
@@ -15499,10 +15331,6 @@
     "es": "User-Agent",
     "zh-CN": "User-Agent"
   },
-  "aggregate-provenance-v2:{0}:{1}": {
-    "es": "aggregate-provenance-v2:{0}:{1}",
-    "zh-CN": "aggregate-provenance-v2:{0}:{1}"
-  },
   "book sequence gap (": {
     "es": "hueco en la secuencia del libro (",
     "zh-CN": "订单簿序列缺口（"
@@ -15555,50 +15383,6 @@
     "es": "{0}/USD perpetuo",
     "zh-CN": "{0}/USD 永续"
   },
-  "{0}/fapi/v1/fundingRate?symbol={1}&startTime={2}&endTime={3}&limit=1000": {
-    "es": "{0}/fapi/v1/fundingRate?symbol={1}&startTime={2}&endTime={3}&limit=1000",
-    "zh-CN": "{0}/fapi/v1/fundingRate?symbol={1}&startTime={2}&endTime={3}&limit=1000"
-  },
-  "{0}/instruments-info?category={1}&limit=1000": {
-    "es": "{0}/instruments-info?category={1}&limit=1000",
-    "zh-CN": "{0}/instruments-info?category={1}&limit=1000"
-  },
-  "{0}/instruments-info?category={1}&limit=1000{2}": {
-    "es": "{0}/instruments-info?category={1}&limit=1000{2}",
-    "zh-CN": "{0}/instruments-info?category={1}&limit=1000{2}"
-  },
-  "{0}/instruments-info?category={1}&symbol={2}": {
-    "es": "{0}/instruments-info?category={1}&symbol={2}",
-    "zh-CN": "{0}/instruments-info?category={1}&symbol={2}"
-  },
-  "{0}/kline?category={1}&symbol={2}&interval={3}&start={4}&end={5}&limit=1000": {
-    "es": "{0}/kline?category={1}&symbol={2}&interval={3}&start={4}&end={5}&limit=1000",
-    "zh-CN": "{0}/kline?category={1}&symbol={2}&interval={3}&start={4}&end={5}&limit=1000"
-  },
-  "{0}/open-interest?category=linear&symbol={1}&intervalTime=5min&limit=1": {
-    "es": "{0}/open-interest?category=linear&symbol={1}&intervalTime=5min&limit=1",
-    "zh-CN": "{0}/open-interest?category=linear&symbol={1}&intervalTime=5min&limit=1"
-  },
-  "{0}/open-interest?category=linear&symbol={1}&intervalTime=5min&startTime={2}&endTime={3}&limit=200": {
-    "es": "{0}/open-interest?category=linear&symbol={1}&intervalTime=5min&startTime={2}&endTime={3}&limit=200",
-    "zh-CN": "{0}/open-interest?category=linear&symbol={1}&intervalTime=5min&startTime={2}&endTime={3}&limit=200"
-  },
-  "{0}/open-interest?category=linear&symbol={1}&intervalTime=5min&startTime={2}&endTime={3}&limit=200{4}": {
-    "es": "{0}/open-interest?category=linear&symbol={1}&intervalTime=5min&startTime={2}&endTime={3}&limit=200{4}",
-    "zh-CN": "{0}/open-interest?category=linear&symbol={1}&intervalTime=5min&startTime={2}&endTime={3}&limit=200{4}"
-  },
-  "{0}/recent-trade?category={1}&symbol={2}&limit={3}": {
-    "es": "{0}/recent-trade?category={1}&symbol={2}&limit={3}",
-    "zh-CN": "{0}/recent-trade?category={1}&symbol={2}&limit={3}"
-  },
-  "{0}/v5/market/funding/history?category=linear&symbol={1}&startTime={2}&endTime={3}&limit=200": {
-    "es": "{0}/v5/market/funding/history?category=linear&symbol={1}&startTime={2}&endTime={3}&limit=200",
-    "zh-CN": "{0}/v5/market/funding/history?category=linear&symbol={1}&startTime={2}&endTime={3}&limit=200"
-  },
-  "{0}/ws/{1}@forceOrder": {
-    "es": "{0}/ws/{1}@forceOrder",
-    "zh-CN": "{0}/ws/{1}@forceOrder"
-  },
   "{0}/{1} perpetual{2}": {
     "es": "{0}/{1} perpetuo{2}",
     "zh-CN": "{0}/{1} 永续{2}"
@@ -15615,45 +15399,9 @@
     "es": "{0}Las operaciones se omiten mientras el precio se aleje del mercado de referencia.",
     "zh-CN": "{0}价格偏离参考市场期间，成交将被排除。"
   },
-  "{{{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"public/subscribe\",\"params\":{{{{\"channels\":[\"book.{0}.100ms\",\"trades.{1}.100ms\"]}}}}}}}}": {
-    "es": "{{{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"public/subscribe\",\"params\":{{{{\"channels\":[\"book.{0}.100ms\",\"trades.{1}.100ms\"]}}}}}}}}",
-    "zh-CN": "{{{{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"public/subscribe\",\"params\":{{{{\"channels\":[\"book.{0}.100ms\",\"trades.{1}.100ms\"]}}}}}}}}"
-  },
-  "{{{{\"method\":\"sub.deal\",\"param\":{{{{\"symbol\":\"{0}\"}}}}}}}}": {
-    "es": "{{{{\"method\":\"sub.deal\",\"param\":{{{{\"symbol\":\"{0}\"}}}}}}}}",
-    "zh-CN": "{{{{\"method\":\"sub.deal\",\"param\":{{{{\"symbol\":\"{0}\"}}}}}}}}"
-  },
-  "{{{{\"method\":\"sub.depth.full\",\"param\":{{{{\"symbol\":\"{0}\",\"limit\":20}}}}}}}}": {
-    "es": "{{{{\"method\":\"sub.depth.full\",\"param\":{{{{\"symbol\":\"{0}\",\"limit\":20}}}}}}}}",
-    "zh-CN": "{{{{\"method\":\"sub.depth.full\",\"param\":{{{{\"symbol\":\"{0}\",\"limit\":20}}}}}}}}"
-  },
-  "{{{{\"method\":\"subscribe\",\"subscription\":{{{{\"type\":\"l2Book\",\"coin\":\"{0}\"}}}}}}}}": {
-    "es": "{{{{\"method\":\"subscribe\",\"subscription\":{{{{\"type\":\"l2Book\",\"coin\":\"{0}\"}}}}}}}}",
-    "zh-CN": "{{{{\"method\":\"subscribe\",\"subscription\":{{{{\"type\":\"l2Book\",\"coin\":\"{0}\"}}}}}}}}"
-  },
-  "{{{{\"method\":\"subscribe\",\"subscription\":{{{{\"type\":\"trades\",\"coin\":\"{0}\"}}}}}}}}": {
-    "es": "{{{{\"method\":\"subscribe\",\"subscription\":{{{{\"type\":\"trades\",\"coin\":\"{0}\"}}}}}}}}",
-    "zh-CN": "{{{{\"method\":\"subscribe\",\"subscription\":{{{{\"type\":\"trades\",\"coin\":\"{0}\"}}}}}}}}"
-  },
-  "{{{{\"op\":\"subscribe\",\"args\":[\"allLiquidation.{0}\"]}}}}": {
-    "es": "{{{{\"op\":\"subscribe\",\"args\":[\"allLiquidation.{0}\"]}}}}",
-    "zh-CN": "{{{{\"op\":\"subscribe\",\"args\":[\"allLiquidation.{0}\"]}}}}"
-  },
-  "{{{{\"op\":\"subscribe\",\"args\":[{{{{\"channel\":\"books\",\"instId\":\"{0}\"}}}},{{{{\"channel\":\"trades\",\"instId\":\"{1}\"}}}}]}}}}": {
-    "es": "{{{{\"op\":\"subscribe\",\"args\":[{{{{\"channel\":\"books\",\"instId\":\"{0}\"}}}},{{{{\"channel\":\"trades\",\"instId\":\"{1}\"}}}}]}}}}",
-    "zh-CN": "{{{{\"op\":\"subscribe\",\"args\":[{{{{\"channel\":\"books\",\"instId\":\"{0}\"}}}},{{{{\"channel\":\"trades\",\"instId\":\"{1}\"}}}}]}}}}"
-  },
-  "{{{{\"op\":\"subscribe\",\"args\":[{{{{\"instType\":\"{0}\",\"channel\":\"books\",\"instId\":\"{1}\"}}}},{{{{\"instType\":\"{2}\",\"channel\":\"trade\",\"instId\":\"{3}\"}}}}]}}}}": {
-    "es": "{{{{\"op\":\"subscribe\",\"args\":[{{{{\"instType\":\"{0}\",\"channel\":\"books\",\"instId\":\"{1}\"}}}},{{{{\"instType\":\"{2}\",\"channel\":\"trade\",\"instId\":\"{3}\"}}}}]}}}}",
-    "zh-CN": "{{{{\"op\":\"subscribe\",\"args\":[{{{{\"instType\":\"{0}\",\"channel\":\"books\",\"instId\":\"{1}\"}}}},{{{{\"instType\":\"{2}\",\"channel\":\"trade\",\"instId\":\"{3}\"}}}}]}}}}"
-  },
   "{{{{\"type\":\"candleSnapshot\",\"req\":{{{{\"coin\":\"{0}\",\"interval\":\"{1}m\",\"startTime\":{2},\"endTime\":{3}}}}}}}}}": {
     "es": "{{{{\"type\":\"candleSnapshot\",\"req\":{{{{\"coin\":\"{0}\",\"interval\":\"{1}m\",\"startTime\":{2},\"endTime\":{3}}}}}}}}}",
     "zh-CN": "{{{{\"type\":\"candleSnapshot\",\"req\":{{{{\"coin\":\"{0}\",\"interval\":\"{1}m\",\"startTime\":{2},\"endTime\":{3}}}}}}}}}"
-  },
-  "{{{{\"type\":\"subscribe\",\"product_ids\":[\"{0}\"],\"channels\":[\"level2_batch\",\"matches\",\"heartbeat\"]}}}}": {
-    "es": "{{{{\"type\":\"subscribe\",\"product_ids\":[\"{0}\"],\"channels\":[\"level2_batch\",\"matches\",\"heartbeat\"]}}}}",
-    "zh-CN": "{{{{\"type\":\"subscribe\",\"product_ids\":[\"{0}\"],\"channels\":[\"level2_batch\",\"matches\",\"heartbeat\"]}}}}"
   },
   "Not modified: this order's earlier executions are still being read.": {
     "es": "No modificada: todavía se están leyendo las ejecuciones anteriores de esta orden.",
@@ -22275,18 +22023,6 @@
     "es": "cadena, operaciones e historial para los indicadores de opciones",
     "zh-CN": "用于期权指标的期权链、成交和历史数据"
   },
-  "currency={0}&kind=option": {
-    "es": "currency={0}&kind=option",
-    "zh-CN": "currency={0}&kind=option"
-  },
-  "currency={0}&kind=option&start_timestamp={1}&end_timestamp={2}&count=1000&sorting=asc": {
-    "es": "currency={0}&kind=option&start_timestamp={1}&end_timestamp={2}&count=1000&sorting=asc",
-    "zh-CN": "currency={0}&kind=option&start_timestamp={1}&end_timestamp={2}&count=1000&sorting=asc"
-  },
-  "currency={0}&start_timestamp={1}&end_timestamp={2}&resolution=1D": {
-    "es": "currency={0}&start_timestamp={1}&end_timestamp={2}&resolution=1D",
-    "zh-CN": "currency={0}&start_timestamp={1}&end_timestamp={2}&resolution=1D"
-  },
   "custom API · {0}": {
     "es": "API personalizada · {0}",
     "zh-CN": "自定义 API · {0}"
@@ -22362,10 +22098,6 @@
   "positive gamma: dampening": {
     "es": "gamma positiva: amortigua",
     "zh-CN": "正伽马：抑制波动"
-  },
-  "prices-history?market={0}&startTs={1}&endTs={2}&fidelity={3}": {
-    "es": "prices-history?market={0}&startTs={1}&endTs={2}&fidelity={3}",
-    "zh-CN": "prices-history?market={0}&startTs={1}&endTs={2}&fidelity={3}"
   },
   "provider spot": {
     "es": "spot del proveedor",
@@ -22446,18 +22178,6 @@
   "{0}/6 signals": {
     "es": "{0}/6 señales",
     "zh-CN": "{0}/6 个信号"
-  },
-  "{0}/daily?underlying={1}&from={2}&to={3}": {
-    "es": "{0}/daily?underlying={1}&from={2}&to={3}",
-    "zh-CN": "{0}/daily?underlying={1}&from={2}&to={3}"
-  },
-  "{0}/flows?asset={1}&from={2}&to={3}": {
-    "es": "{0}/flows?asset={1}&from={2}&to={3}",
-    "zh-CN": "{0}/flows?asset={1}&from={2}&to={3}"
-  },
-  "{0}/trades?underlying={1}&from={2}&to={3}": {
-    "es": "{0}/trades?underlying={1}&from={2}&to={3}",
-    "zh-CN": "{0}/trades?underlying={1}&from={2}&to={3}"
   },
   "{0}: {1} {2} contracts in {3} expiries (spot {4}, snapshot {5} UTC). Options studies use it once saved.": {
     "es": "{0}: {1} contratos de {2} en {3} vencimientos (spot {4}, foto {5} UTC). Los indicadores de opciones la usarán al guardarse.",
@@ -23543,14 +23263,6 @@
     "es": "{0} · {1} · {2} {3} × {4} {5} {6} · prima {7}",
     "zh-CN": "{0} · {1} · {2} {3} × {4} {5} {6} · 权利金 {7}"
   },
-  "{0}/futures/data/globalLongShortAccountRatio?symbol={1}&period={2}&limit=500&startTime={3}&endTime={4}": {
-    "es": "{0}/futures/data/globalLongShortAccountRatio?symbol={1}&period={2}&limit=500&startTime={3}&endTime={4}",
-    "zh-CN": "{0}/futures/data/globalLongShortAccountRatio?symbol={1}&period={2}&limit=500&startTime={3}&endTime={4}"
-  },
-  "{0}/v5/market/account-ratio?category=linear&symbol={1}&period={2}&limit=500&startTime={3}&endTime={4}": {
-    "es": "{0}/v5/market/account-ratio?category=linear&symbol={1}&period={2}&limit=500&startTime={3}&endTime={4}",
-    "zh-CN": "{0}/v5/market/account-ratio?category=linear&symbol={1}&period={2}&limit=500&startTime={3}&endTime={4}"
-  },
   "{0}: connecting ({1})": {
     "es": "{0}: conectando ({1})",
     "zh-CN": "{0}：连接中（{1}）"
@@ -24423,10 +24135,6 @@
     "es": "Los cálculos se hacen localmente con los valores ingresados; no se envía nada ni se coloca ninguna orden. Se recuerdan el saldo, el riesgo, la comisión, el apalancamiento, el margen y los datos de financiación; el valor del punto, el paso de cantidad y un precio de entrada vacío se completan con el instrumento seleccionado.",
     "zh-CN": "计算在本地根据输入值进行；不会发送任何数据，也不会下单。余额、风险、手续费、杠杆、保证金和资金费率输入会被保存；点值、数量步长以及空白的入场价会根据所选品种自动填入。"
   },
-  "/api/v5/market/history-candles?instId={0}&bar={1}&after={2}&limit=100": {
-    "es": "/api/v5/market/history-candles?instId={0}&bar={1}&after={2}&limit=100",
-    "zh-CN": "/api/v5/market/history-candles?instId={0}&bar={1}&after={2}&limit=100"
-  },
   "Min": {
     "es": "Min",
     "zh-CN": "Min"
@@ -24434,18 +24142,6 @@
   "{0}Min": {
     "es": "{0}Min",
     "zh-CN": "{0}Min"
-  },
-  "{0}/v2/stocks/{1}/bars?timeframe={2}&start={3}&end={4}&limit=10000&feed=sip&adjustment=raw": {
-    "es": "{0}/v2/stocks/{1}/bars?timeframe={2}&start={3}&end={4}&limit=10000&feed=sip&adjustment=raw",
-    "zh-CN": "{0}/v2/stocks/{1}/bars?timeframe={2}&start={3}&end={4}&limit=10000&feed=sip&adjustment=raw"
-  },
-  "{0}/v2/stocks/{1}/bars?timeframe={2}&start={3}&end={4}&limit=10000&feed=sip&adjustment=raw{5}": {
-    "es": "{0}/v2/stocks/{1}/bars?timeframe={2}&start={3}&end={4}&limit=10000&feed=sip&adjustment=raw{5}",
-    "zh-CN": "{0}/v2/stocks/{1}/bars?timeframe={2}&start={3}&end={4}&limit=10000&feed=sip&adjustment=raw{5}"
-  },
-  "{{{{\"type\":\"candleSnapshot\",\"req\":{{{{\"coin\":\"{0}\",\"interval\":\"{1}\",\"startTime\":{2},\"endTime\":{3}}}}}}}}}": {
-    "es": "{{{{\"type\":\"candleSnapshot\",\"req\":{{{{\"coin\":\"{0}\",\"interval\":\"{1}\",\"startTime\":{2},\"endTime\":{3}}}}}}}}}",
-    "zh-CN": "{{{{\"type\":\"candleSnapshot\",\"req\":{{{{\"coin\":\"{0}\",\"interval\":\"{1}\",\"startTime\":{2},\"endTime\":{3}}}}}}}}}"
   },
   "Recorded liquidations could not be read; only live observations are shown: {0}": {
     "es": "No se pudieron leer las liquidaciones grabadas; solo se muestran las observaciones en vivo: {0}",
