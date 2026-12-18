@@ -106,18 +106,12 @@ public static class KlineHistory
                         await Fetch(fetchFrom, fetchTo, fresh, MaximumCacheBars).ConfigureAwait(false);
                         ct.ThrowIfCancellationRequested();
                         var normalized = Normalize(fresh, fetchFrom, fetchTo, minutes, sourceIdentity);
-                        var merged = cache?.Bars.Where(k => k.OpenTimeMs < ToMs(fetchFrom) || k.OpenTimeMs >= ToMs(fetchTo)).ToList() ?? new List<Kline>();
-                        merged.AddRange(normalized);
                         var coverageFrom = cache != null && cache.From < fetchFrom ? cache.From : fetchFrom;
                         var coverageTo = cache != null && cache.To > fetchTo ? cache.To : fetchTo;
                         // A refresh never shrinks history: cached bars the provider no longer serves (a short-window venue) stay.
-                        var served = normalized.Select(k => k.OpenTimeMs).ToHashSet();
-                        var retained = cache?.Bars.Where(k => k.OpenTimeMs >= ToMs(fetchFrom) && k.OpenTimeMs < ToMs(fetchTo) && !served.Contains(k.OpenTimeMs)).ToList() ?? new List<Kline>();
-                        List<Kline> bars;
-                        try { bars = Normalize(merged.Concat(retained), month, end, minutes, sourceIdentity); }
-                        // shortcut: a retained bar whose window overlaps a fresh one (a venue that re-anchored its candles) is
-                        // dropped with all retained bars; upgrade to per-bar conflict resolution if venues re-anchor often.
-                        catch (InvalidDataException) when (retained.Count > 0) { bars = Normalize(merged, month, end, minutes, sourceIdentity); }
+                        // Fresh bars win per bar: a cached bar whose window overlaps a fresh one (served again, or by a venue that
+                        // re-anchored its candles) yields to it, every other cached bar is kept, and gaps between them stay gaps.
+                        var bars = cache == null ? normalized : Normalize(OutsideOf(normalized, cache.Bars).Concat(normalized), month, end, minutes, sourceIdentity);
                         refreshed = new MonthCache(coverageFrom, coverageTo, DateTime.UtcNow, bars);
                     }
                     catch (Exception error) when (error is not OperationCanceledException && cache != null)
@@ -155,6 +149,30 @@ public static class KlineHistory
                 target.AddRange(batch);
                 return !ct.IsCancellationRequested;
             }, null, ct).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>The <paramref name="cached"/> bars whose [open, open + resolution) window overlaps no window of the
+    /// chronological, disjoint <paramref name="fresh"/> bars.</summary>
+    private static IEnumerable<Kline> OutsideOf(List<Kline> fresh, List<Kline> cached)
+    {
+        var windows = new (long From, long To)[fresh.Count];
+        for (int i = 0; i < windows.Length; i++)
+        {
+            var (from, to) = fresh[i].Provenance.SourceWindow(FromMs(fresh[i].OpenTimeMs));
+            windows[i] = (from.Ticks, to.Ticks);
+        }
+        foreach (var bar in cached)
+        {
+            var (from, to) = bar.Provenance.SourceWindow(FromMs(bar.OpenTimeMs));
+            // Disjoint chronological windows also end in order: find the first fresh window ending after this bar opens.
+            int low = 0, high = windows.Length;
+            while (low < high)
+            {
+                int middle = (low + high) >>> 1;
+                if (windows[middle].To > from.Ticks) high = middle; else low = middle + 1;
+            }
+            if (low == windows.Length || windows[low].From >= to.Ticks) yield return bar;
         }
     }
 

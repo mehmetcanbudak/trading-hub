@@ -110,21 +110,21 @@ public sealed class DerivativesTests : IDisposable
                 Assert.Contains("allLiquidation.BTCUSDT", bybitStream.Sent.First());
                 // Bybit's topic is observed only once the venue accepts the subscription.
                 bybitStream.SendServer("""{"success":true,"ret_msg":"subscribe","conn_id":"fixture","op":"subscribe"}""");
-                await WaitUntilAsync(() => data.Liquidations("BTCUSDT", Start, clock.AddHours(1)).Windows.Count == 2);
+                await WaitForLiquidationsAsync(data, () => data.Liquidations("BTCUSDT", Start, clock.AddHours(1)).Windows.Count == 2);
                 Assert.Contains(endpoints, e => e.Host == "fstream.binance.com" && e.AbsolutePath == "/ws/btcusdt@forceOrder");
                 Assert.Contains(endpoints, e => e.Host == "stream.bybit.com" && e.AbsolutePath == "/v5/public/linear");
 
                 long generation = data.LiquidationGeneration("BTCUSDT");
                 binanceStream.SendServer($$$"""{"e":"forceOrder","o":{"s":"BTCUSDT","S":"BUY","q":"2","p":"100","ap":"101","z":"2","T":{{{Ms(clock)}}}}}""");
                 bybitStream.SendServer($$"""{"topic":"allLiquidation.BTCUSDT","data":[{"T":{{Ms(clock)}},"s":"BTCUSDT","S":"Buy","v":"1","p":"100"}]}""");
-                await WaitUntilAsync(() => data.Liquidations("BTCUSDT", Start, clock.AddHours(1)).Events.Count == 2);
+                await WaitForLiquidationsAsync(data, () => data.Liquidations("BTCUSDT", Start, clock.AddHours(1)).Events.Count == 2);
                 Assert.True(data.LiquidationGeneration("BTCUSDT") > generation);
                 clock = clock.AddMinutes(5);
                 // A still-connected stream covers up to now, not only to its last periodic window write.
                 Assert.All(data.Liquidations("BTCUSDT", Start, clock.AddHours(1)).Windows, w => Assert.Equal(clock, w.To));
             }
             // Releasing the last watcher closes both streams, which persist their final observed window end.
-            await WaitUntilAsync(() => data.Liquidations("BTCUSDT", Start, clock.AddHours(1)).Windows is { Count: 2 } windows && windows.All(w => w.To == clock));
+            await WaitForLiquidationsAsync(data, () => data.Liquidations("BTCUSDT", Start, clock.AddHours(1)).Windows is { Count: 2 } windows && windows.All(w => w.To == clock));
         }
 
         using var reloaded = new DerivativesData(new DerivativesTransport(UtcNow: () => clock), _root);
@@ -164,11 +164,5 @@ public sealed class DerivativesTests : IDisposable
         Assert.Equal(2m, DerivativesPane.At(samples, Start.AddMinutes(9), TimeSpan.FromMinutes(10)));
         Assert.Null(DerivativesPane.At(samples, Start.AddMinutes(20), TimeSpan.FromMinutes(10)));
         Assert.Null(DerivativesPane.At(samples, Start.AddSeconds(-1), TimeSpan.FromMinutes(10)));
-    }
-
-    private static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        while (!condition()) await Task.Delay(5, deadline.Token);
     }
 }
