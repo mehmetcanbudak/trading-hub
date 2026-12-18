@@ -422,6 +422,39 @@ public sealed class RithmicSendTurnTests : IDisposable
         await session.SendsIdle.WaitAsync(Deadline);
     }
 
+    /// <summary>
+    /// A close goes ahead of an entry on another contract of the same account whose admission is still unresolved. The
+    /// close flattened only its own contract, so the other contract's entry is sent once its admission resolves.
+    /// </summary>
+    [Fact]
+    public async Task A_close_that_went_ahead_does_not_refuse_an_entry_on_another_contract()
+    {
+        using var server = new FakeRithmicServer { MarketPrice = 5000 };
+        server.SeedPosition(true, 2, 5000);
+        using var session = new RithmicTradingSession(Settings(server));
+        session.SendTurnWait = TimeSpan.FromMilliseconds(500);
+        using var data = new InstrumentData(Es, new SimulatedFeed());
+        var contractGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var broker = _orders.Rithmic(data, session, "ACC1", "ACC1", _ => Task.FromResult(("ESZ6", "CME")));
+        using var otherBroker = _orders.Rithmic(data, session, "ACC1", "other contract",
+            async ct => { await contractGate.Task.WaitAsync(ct); return ("NQZ6", "CME"); });
+        session.Start();
+        await Until(() => broker.OrdersReady && broker.PositionReady);
+
+        var other = OrderActions.Manual(otherBroker, OrderTypes.Market, OrderDirections.Buy, 1m);
+        await Until(() => other.State == OrderStates.Active && other.ExchangeOrderId.Length == 0);
+        Assert.Equal(NativeSendTurns.UnsettledMessage, await session.ClosePositionAsync(broker.CapturePositionClose(2m)).WaitAsync(Deadline));
+        await Until(() => !session.HasUnresolvedPositionClose, () => "close not completed");
+        Assert.Equal(1, session.ClosesSentAheadOfEarlierSends("ACC1"));
+
+        contractGate.TrySetResult();
+        await server.PublishPosition("NQZ6", 0); // the fake reports only ES otherwise: the flat NQ position replay
+        await Until(() => Requests(server, "312") == 2 || other.State == OrderStates.Failed, () => otherBroker.LastError ?? "other buy pending");
+        Assert.DoesNotContain("A close was sent while this order was still waiting", otherBroker.LastError ?? "", StringComparison.Ordinal);
+        Assert.Equal(2, Requests(server, "312"));
+        await session.SendsIdle.WaitAsync(Deadline);
+    }
+
     /// <summary>An entry issued after a close that went ahead of earlier sends is a new request, not refused by it.</summary>
     [Fact]
     public async Task A_buy_registered_after_a_close_went_ahead_is_not_refused()

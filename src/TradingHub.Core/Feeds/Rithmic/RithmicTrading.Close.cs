@@ -26,13 +26,23 @@ public sealed partial class RithmicTradingSession
     private static readonly Dictionary<NativeContract, CloseOperation> NativeCloses = new();
     private readonly Dictionary<string, CloseOperation> _ownedCloses = new(StringComparer.Ordinal);
 
-    // Closes that were sent after their bounded wait gave up on an unanswered earlier send, per account. An entry order
-    // that registered before such a close and is still awaiting admission would otherwise open exposure after it.
+    // Closes that were sent after their bounded wait gave up on an unanswered earlier send: a running count per account,
+    // and per contract the count at its latest such close. An entry order on that contract that registered before the
+    // close and is still awaiting admission would otherwise reopen the position the close flattened.
     private readonly Dictionary<string, int> _closesSentAheadOfEarlierSends = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Account, string Symbol, string Exchange), int> _lastCloseSentAhead = new();
 
     internal int ClosesSentAheadOfEarlierSends(string account)
     {
         lock (_closesSentAheadOfEarlierSends) return _closesSentAheadOfEarlierSends.GetValueOrDefault(account);
+    }
+
+    /// <summary>Whether a close of this contract went ahead of earlier sends after the account had counted
+    /// <paramref name="since"/> such closes.</summary>
+    internal bool CloseSentAheadSince(string account, string symbol, string exchange, int since)
+    {
+        lock (_closesSentAheadOfEarlierSends)
+            return _lastCloseSentAhead.TryGetValue((account, symbol, exchange), out int sequence) && sequence > since;
     }
     private readonly HashSet<OrderContext> _closeContexts = new(ReferenceEqualityComparer.Instance);
     private readonly record struct PositionInvalidations(long Flat, long Long, long Short);
@@ -243,7 +253,11 @@ public sealed partial class RithmicTradingSession
             inOrder = await sendTurn.WaitAsync(bounded: true, _cts.Token).ConfigureAwait(false);
             if (!inOrder)
                 lock (_closesSentAheadOfEarlierSends)
-                    _closesSentAheadOfEarlierSends[close.Account] = _closesSentAheadOfEarlierSends.GetValueOrDefault(close.Account) + 1;
+                {
+                    int sequence = _closesSentAheadOfEarlierSends.GetValueOrDefault(close.Account) + 1;
+                    _closesSentAheadOfEarlierSends[close.Account] = sequence;
+                    _lastCloseSentAhead[(close.Account, close.Symbol, close.Exchange)] = sequence;
+                }
             sendTurn.Release();
             timeout.CancelAfter(CloseBudget);
             var cancellations = new HashSet<string>(StringComparer.Ordinal);

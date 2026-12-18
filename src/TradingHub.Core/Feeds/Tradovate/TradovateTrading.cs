@@ -2014,7 +2014,9 @@ public sealed class TradovateBroker : ITradingAccount, IThreadSafeOrderEntry, IT
         _ = Task.Run(async () =>
         {
             bool submissionStarted = false, gaveUp = false;
-            long waitStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+            // Set at the first look that finds the order unreported: the wait for earlier replies before it is not
+            // time the venue failed to report the order.
+            long? unreportedSince = null;
             try
             {
                 // Only a reducing amendment waits at most the reducing bound; an entry's waits for earlier replies.
@@ -2060,7 +2062,8 @@ public sealed class TradovateBroker : ITradingAccount, IThreadSafeOrderEntry, IT
                         // most the reducing bound, lets later requests go meanwhile; an entry's keeps its turn, so nothing
                         // issued after it reaches the venue first. A cancel (Close position cancels too) ends this wait above.
                         if (Reducing(intent)) turn.Release();
-                        if (System.Diagnostics.Stopwatch.GetElapsedTime(waitStarted) >= _session.UnreportedAmendmentWait)
+                        unreportedSince ??= System.Diagnostics.Stopwatch.GetTimestamp();
+                        if (System.Diagnostics.Stopwatch.GetElapsedTime(unreportedSince.Value) >= _session.UnreportedAmendmentWait)
                         {
                             // Nothing was sent, so refusing is definite; the venue state is what the user must check.
                             gaveUp = true;
