@@ -26,6 +26,23 @@ The user asked for every item of [Remaining work](./remaining-work.md) that coul
 - UI scenes `chart-alerts` (32 checks), `kvp-replay-alerts`, `library-structure` and `library-flow`: all pass.
 - Localization: es/zh-CN have 10,532 translations, 0 untranslated, 0 mismatched, 0 invalid exclusions. The English checker passes after individual re-approval of the 19 changed source files.
 
+**CI (PR #31):**
+- [Run 50282911814](https://github.com/mehmetcanbudak/trading-hub/actions/runs/50282911814) failed two Binance tests on Windows:
+  - x64, the new `Binance_unconfirmed_close…`: the close's unsettled message was overwritten in `LastError` before the test looked. It now records every published message.
+  - ARM64, the existing lost-Modify test: its 12 s wait barely covered the 5 s stalled cancel, the 2 s request timeout and the next poll. That wait is now 30 s.
+- [Run 50286257388](https://github.com/mehmetcanbudak/trading-hub/actions/runs/50286257388) on `06bdab5` passed Windows x64 and Windows ARM64.
+- Its macOS job was cancelled in all four attempts before any step ran. GitHub's annotation each time: "The job was not acquired by Runner of type hosted even after multiple attempts" (macOS arm64 capacity). This is the failure `macos-runner-retry.yml` now re-runs.
+
+**Local macOS gate on the same tree `06bdab5`:** everything the CI macOS job runs except its runner-side install.
+- Tracker unit tests pass.
+- Release build passes.
+- Full suite: **2,647 passed, 0 failed, 8 skipped**.
+- English checker, display extraction, es/zh-CN coverage and completeness, and `--check-script-monitor` all pass.
+- English, Spanish and Simplified Chinese surface scenes pass.
+- All **60** `--list-ci-scenes` functional scenes pass, each in its own fixture root.
+
+The real install follows the merge.
+
 ## Review of PRs #18–#29 — 2026-12-18
 
 The user asked for everything done since the last review to be checked and any defect fixed. No commit landed on any branch after 2026-11-19; the only later action was a rebuild and install of `f69324c` on 2026-12-10 (without the byte-verified rollback copy earlier installs took; recorded as decision D11 in [Remaining work](./remaining-work.md)). The review therefore covered `52cf2b3..f69324c`, the twelve PRs merged after the deep review below: about 470 changed lines of C# and the i18n extractor.
