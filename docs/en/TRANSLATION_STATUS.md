@@ -41,7 +41,12 @@ The user asked for every item of [Remaining work](./remaining-work.md) that coul
 - English, Spanish and Simplified Chinese surface scenes pass.
 - All **60** `--list-ci-scenes` functional scenes pass, each in its own fixture root.
 
-The real install follows the merge.
+**Installation (2026-12-18):** [PR #31](https://github.com/mehmetcanbudak/trading-hub/pull/31) was merged as `cbaf9b0` (tree `8becddd`, identical to the verified tree plus the evidence text above).
+- The app was not running. A byte-verified rollback was taken first: the previous `/Applications/Trading Hub.app` (deep strict signature valid) and the profile's settings, workspace, connections, notifications, research, Rithmic server, Accounts, Drawings, Live and Context state, kept under `Trading Hub Backups/memoshi-cbaf9b0-20261218-160054`. Market history was not copied or reset.
+- `./build-app.sh --install` installed an ad-hoc signed `osx-arm64` bundle that passes `codesign --verify --deep --strict` and contains this round's code.
+- Launched with the user's own profile, the process started and stayed in front, and `crash.log` gained no entry.
+- **Startup baseline**, sampled every 10 s for 3 minutes after launch with the restored workspace: **31–37 % of one core, 360–371 MB resident** (594 MB in the first 10 s).
+- Not checked: the window contents (screen capture is not permitted for the terminal), and whether the restored workspace reopened the large footprint chart that showed ~7 GB earlier.
 
 ## Review of PRs #18–#29 — 2026-12-18
 
