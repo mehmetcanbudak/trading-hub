@@ -67,6 +67,11 @@ public abstract class StudyShape
     public bool Live => To < 0;
     /// <summary>English level name for alerts; null = not alertable.</summary>
     public string? Alert { get; init; }
+    /// <summary>
+    /// Opening time (UTC ticks) of the source bar of an alertable shape, recorded when the shape was made, so its alert id
+    /// never reads the chart again (the chart may have rebuilt its candles before the study recalculates).
+    /// </summary>
+    internal long SourceTicks { get; init; }
 
     /// <summary>Ends the shape at <paramref name="bar"/>, known at the close of that bar.</summary>
     public void End(int bar) { To = bar; EndAvailable = bar; }
@@ -112,6 +117,8 @@ public sealed class StudyScene
     /// <summary>Dashboard title and rows (English names; values are numbers or English words).</summary>
     public string? DashTitle { get; set; }
     public List<(string Name, string Value, Color Color)> Dash { get; } = new();
+    /// <summary>Opening time (UTC ticks) of a processed bar, set by the owning study for <see cref="StudyShape.SourceTicks"/>.</summary>
+    internal Func<int, long>? BarTicks { get; init; }
 
     public void Clear()
     {
@@ -120,15 +127,25 @@ public sealed class StudyScene
 
     public StudyBox Box(int from, int available, decimal top, decimal bottom, Color color, string? text = null, string? alert = null, int fillAlpha = 40, LineDashStyle style = LineDashStyle.Solid)
     {
-        var box = new StudyBox { From = from, Available = available, Top = Math.Max(top, bottom), Bottom = Math.Min(top, bottom), Color = color, Text = text, Alert = alert, FillAlpha = fillAlpha, Style = style };
+        var box = new StudyBox
+        {
+            From = from, Available = available, Top = Math.Max(top, bottom), Bottom = Math.Min(top, bottom), Color = color, Text = text, Alert = alert,
+            FillAlpha = fillAlpha, Style = style, SourceTicks = SourceTicks(from, alert),
+        };
         Boxes.Add(box); return box;
     }
 
     public StudyLine Level(int from, int available, decimal price, Color color, string? label = null, string? alert = null, int width = 1, LineDashStyle style = LineDashStyle.Solid)
     {
-        var line = new StudyLine { From = from, Available = available, Price = price, EndPrice = price, Color = color, Label = label, Alert = alert, Width = width, Style = style };
+        var line = new StudyLine
+        {
+            From = from, Available = available, Price = price, EndPrice = price, Color = color, Label = label, Alert = alert, Width = width, Style = style,
+            SourceTicks = SourceTicks(from, alert),
+        };
         Lines.Add(line); return line;
     }
+
+    private long SourceTicks(int from, string? alert) => alert != null && BarTicks is { } ticks ? ticks(from) : 0;
 
     public StudyLine Segment(int from, int to, int available, decimal p0, decimal p1, Color color, int width = 1, LineDashStyle style = LineDashStyle.Solid)
     {
@@ -186,7 +203,7 @@ internal static class StudyPalette
 public abstract class ClosedBarStudy : Indicator
 {
     private readonly ProcessedBars _bars;
-    private readonly StudyScene _scene = new();
+    private readonly StudyScene _scene;
     private int _lastRequested = -1, _maxShapes = 400;
     private bool _dash = true, _retrospective = true;
     private StudyCorner _corner = StudyCorner.TopRight;
@@ -195,6 +212,7 @@ public abstract class ClosedBarStudy : Indicator
     protected ClosedBarStudy() : base(true)
     {
         _bars = new ProcessedBars(this);
+        _scene = new StudyScene { BarTicks = bar => _bars.Time(bar).Ticks };
         EnableCustomDrawing = true; DrawAbovePrice = true; SubscribeToDrawingEvents(DrawingLayouts.Final);
         DataSeries[0].IsHidden = true;
     }
@@ -202,7 +220,9 @@ public abstract class ClosedBarStudy : Indicator
     /// <summary>
     /// Completed bars processed so far (index = chart bar), read from the chart's own candles rather than copied (only the
     /// latest few hundred are kept as values): a completed candle never changes while the chart keeps its history, and any
-    /// change to that history (a correction, a rebuild or a retracted close) recalculates the study.
+    /// change to that history (a correction, a rebuild or a retracted close) recalculates the study. Between a rebuild of
+    /// the chart's candles and that recalculation (or once the study leaves the chart) the count is 0, so nothing is read
+    /// from candles the study has not processed and the scene is not drawn; alert levels never read the chart.
     /// </summary>
     [Browsable(false)] public IReadOnlyList<StudyBar> Bars => _bars;
     /// <summary>Everything drawn, for inspection and tests.</summary>
@@ -234,10 +254,10 @@ public abstract class ClosedBarStudy : Indicator
 
     protected sealed override void OnCalculate(int bar, decimal value)
     {
-        bool retracted = bar < _bars.Count && bar == _lastRequested && !GetCandle(bar).IsCandleFinished;
+        bool retracted = bar < _bars.Processed && bar == _lastRequested && !GetCandle(bar).IsCandleFinished;
         if (bar < _lastRequested || retracted) { OnRecalculate(); Clear(); }
         // a bar is complete when it is finished or a later bar exists; the forming bar is never processed
-        while (_bars.Count <= bar && (_bars.Count < bar || GetCandle(_bars.Count).IsCandleFinished)) Process(_bars.Count);
+        while (_bars.Processed <= bar && (_bars.Processed < bar || GetCandle(_bars.Processed).IsCandleFinished)) Process(_bars.Processed);
         _lastRequested = bar;
     }
 
@@ -263,42 +283,65 @@ public abstract class ClosedBarStudy : Indicator
     /// <see cref="Recent"/> bars are also kept as built values, because every close looks back over a short window (swing
     /// confirmation, three-bar gaps) and building a bar from its candle converts prices and the session date again; older
     /// bars are rebuilt from the chart on request. Memory stays bounded whatever the history length.
+    /// <para>
+    /// The chart can rebuild its candles (another timeframe, a correction) before the study recalculates, at the next
+    /// update. Older bars are read from the chart only while its candles are the build they were processed from: the
+    /// series and the trade history with its correction revision, which change on every rebuild. Otherwise
+    /// <see cref="Count"/> is 0 and such a read is out of range; the kept values are the study's own and stay readable.
+    /// </para>
     /// </summary>
     private sealed class ProcessedBars(ClosedBarStudy owner) : IReadOnlyList<StudyBar>
     {
         /// <summary>Bars kept as values (a power of two): wider than the longest swing window a study allows (2 × 100 + 1).</summary>
         private const int Recent = 256;
         private readonly StudyBar[] _recent = new StudyBar[Recent];
+        private (Guid Series, Guid History, long Correction) _build;
 
-        public int Count { get; private set; }
+        /// <summary>Bars processed, including while the chart's candles are another build.</summary>
+        public int Processed { get; private set; }
 
-        public void Clear() => Count = 0;
+        /// <summary>The processed bars, or 0 while the chart's candles are not the build they were processed from.</summary>
+        public int Count => Processed > 0 && OnProcessedBuild() ? Processed : 0;
 
-        /// <summary>Processes bar <paramref name="index"/>, the next one (<see cref="Count"/>); returns it.</summary>
+        public void Clear() => Processed = 0;
+
+        /// <summary>Processes bar <paramref name="index"/>, the next one (<see cref="Processed"/>); returns it.</summary>
         public StudyBar Add(int index)
         {
-            var bar = Build(owner.GetCandle(index));
-            _recent[index & (Recent - 1)] = bar; Count = index + 1;
+            var candle = owner.GetCandle(index);
+            var bar = Build(candle);
+            _recent[index & (Recent - 1)] = bar; _build = BuildOf(candle); Processed = index + 1;
             return bar;
         }
 
-        public StudyBar this[int index] => Kept(index) ? _recent[index & (Recent - 1)] : Build(owner.GetCandle(index));
+        public StudyBar this[int index] => Kept(index) ? _recent[index & (Recent - 1)] : Build(Chart(index));
 
         /// <summary>The opening time of processed bar <paramref name="index"/>, without building an older bar.</summary>
-        public DateTime Time(int index) => Kept(index) ? _recent[index & (Recent - 1)].Time : owner.GetCandle(index).Time;
+        public DateTime Time(int index) => Kept(index) ? _recent[index & (Recent - 1)].Time : Chart(index).Time;
 
         private bool Kept(int index)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(index);
-            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Count);
-            return Count - index <= Recent;
+            ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Processed);
+            return Processed - index <= Recent;
         }
+
+        /// <summary>The chart's candle of an older processed bar; never a candle of another build.</summary>
+        private IndicatorCandle Chart(int index)
+        {
+            if (!OnProcessedBuild()) throw new ArgumentOutOfRangeException(nameof(index));
+            return owner.GetCandle(index);
+        }
+
+        private bool OnProcessedBuild() => owner.CurrentBar >= Processed && BuildOf(owner.GetCandle(Processed - 1)) == _build;
+
+        private static (Guid, Guid, long) BuildOf(IndicatorCandle c) => (c.SeriesIdentity, c.HistoryIdentity, c.HistoryCorrectionRevision);
 
         private static StudyBar Build(IndicatorCandle c) => new(c.Time, c.Open, c.High, c.Low, c.Close, c.Volume, c.SessionDate, c.CanCalculateCausally);
 
         public IEnumerator<StudyBar> GetEnumerator()
         {
-            for (int i = 0; i < Count; i++) yield return this[i];
+            for (int i = 0, count = Count; i < count; i++) yield return this[i];
         }
 
         System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
@@ -314,21 +357,22 @@ public abstract class ClosedBarStudy : Indicator
     /// Live alert-named horizontal lines and live box edges. Ids combine the name, the source bar time and the level price,
     /// so they survive recalculation and two levels started on the same bar stay distinct; identical live levels (same name,
     /// source bar and price) are one alertable level. A box redrawn as its level changes names its edges after
-    /// <see cref="AlertIdentity"/>, so an alert set on it keeps working while the edge moves.
+    /// <see cref="AlertIdentity"/>, so an alert set on it keeps working while the edge moves. Built from the processed state
+    /// only (the source bar time is recorded on the shape), never from the chart's current candles.
     /// </summary>
     public override IEnumerable<IndicatorLevel> GetAlertLevels()
     {
-        if (_bars.Count == 0) return Array.Empty<IndicatorLevel>();
+        if (_bars.Processed == 0) return Array.Empty<IndicatorLevel>();
         var levels = new List<IndicatorLevel>(); var seen = new HashSet<string>(StringComparer.Ordinal);
         void Add(string id, string name, decimal price, int from) { if (seen.Add(id)) levels.Add(new IndicatorLevel(id, name, price, from)); }
         foreach (var line in _scene.Lines)
-            if (line.Alert != null && line.Live && line.Price == line.EndPrice) Add(Id(line.Alert, line.From, line.Price), line.Alert, line.Price, line.From);
+            if (line.Alert != null && line.Live && line.Price == line.EndPrice) Add(Id(line.Alert, line, line.Price), line.Alert, line.Price, line.From);
         foreach (var box in _scene.Boxes)
         {
             if (box.Alert == null || !box.Live) continue;
             var origin = AlertIdentity(box);
-            Add(Id(box.Alert + ".top", origin.From, origin.Top), $"{box.Alert}: top edge", box.Top, origin.From);
-            Add(Id(box.Alert + ".bottom", origin.From, origin.Bottom), $"{box.Alert}: bottom edge", box.Bottom, origin.From);
+            Add(Id(box.Alert + ".top", origin, origin.Top), $"{box.Alert}: top edge", box.Top, origin.From);
+            Add(Id(box.Alert + ".bottom", origin, origin.Bottom), $"{box.Alert}: bottom edge", box.Bottom, origin.From);
         }
         return levels;
     }
@@ -336,8 +380,8 @@ public abstract class ClosedBarStudy : Indicator
     /// <summary>The box whose source bar and edges identify the alert levels of live <paramref name="box"/> (default: itself).</summary>
     protected virtual StudyBox AlertIdentity(StudyBox box) => box;
 
-    private string Id(string name, int from, decimal price) =>
-        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name}@{_bars.Time(from).Ticks}@{price:G29}");
+    private static string Id(string name, StudyShape source, decimal price) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{name}@{source.SourceTicks}@{price:G29}");
 
     // ------------------------------------------------------------------ drawing
 

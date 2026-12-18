@@ -328,7 +328,7 @@ public class ProfileLevelAlerts : ClosedBarStudy
     private ProfileLevelPeriod _period = ProfileLevelPeriod.Session;
     private ProfileLevelSource _source = ProfileLevelSource.Developing;
     private decimal _va = 70; private int _ticks = 1; private bool _estimate, _crosses = true, _open, _whole;
-    private long _key; private int _periodStart;
+    private long _key, _periodTicks; private int _periodStart;
     private StudyProfileLevels? _prior, _shown;
     private readonly StudyRowProfile _profile = new();
     private readonly OptionalValueDataSeries _poc = new("ProfileLevels.Poc", "POC") { Color = StudyPalette.Amber, Width = 2, VisualType = VisualMode.Steps, ShowZeroValue = true };
@@ -354,7 +354,7 @@ public class ProfileLevelAlerts : ClosedBarStudy
     [Browsable(false)] public StudyCoverage Coverage => _profile.Coverage;
     [Browsable(false)] public override string Status => FootprintStudyData.Label(Coverage);
 
-    protected override void ResetState() { _profile.Clear(grid: true); _prior = _shown = null; _open = _whole = false; _key = 0; _periodStart = 0; }
+    protected override void ResetState() { _profile.Clear(grid: true); _prior = _shown = null; _open = _whole = false; _key = 0; _periodStart = 0; _periodTicks = 0; }
 
     protected override void OnBarClosed(int bar)
     {
@@ -367,7 +367,7 @@ public class ProfileLevelAlerts : ClosedBarStudy
             _prior = _open && _whole ? _profile.Levels(_va) : null;
             var start = candle.SessionStartUtc(week ? DateOnly.FromDayNumber((int)key) : b.SessionDate);
             _whole = _open || b.Time <= start;
-            _profile.Clear(); _key = key; _open = true; _periodStart = bar; _shown = null;
+            _profile.Clear(); _key = key; _open = true; _periodStart = bar; _periodTicks = b.Time.Ticks; _shown = null;
         }
         var before = _shown; // levels in force at the previous close of this period
         _profile.AddBar(candle, _estimate);
@@ -399,8 +399,9 @@ public class ProfileLevelAlerts : ClosedBarStudy
     public override IEnumerable<IndicatorLevel> GetAlertLevels()
     {
         foreach (var level in base.GetAlertLevels()) yield return level;
-        if (_shown is not { } v || _periodStart >= Bars.Count) yield break;
-        long t = Bars[_periodStart].Time.Ticks; string source = _source == ProfileLevelSource.Previous ? "previous" : "developing";
+        // the period's opening time is kept with the levels: alert ids never read the chart, which may have been rebuilt
+        if (_shown is not { } v) yield break;
+        long t = _periodTicks; string source = _source == ProfileLevelSource.Previous ? "previous" : "developing";
         yield return new IndicatorLevel($"ProfileLevels.Poc.{source}@{t}", "Profile POC", v.Poc, _periodStart);
         yield return new IndicatorLevel($"ProfileLevels.Vah.{source}@{t}", "Profile VAH", v.ValueAreaHigh, _periodStart);
         yield return new IndicatorLevel($"ProfileLevels.Val.{source}@{t}", "Profile VAL", v.ValueAreaLow, _periodStart);
@@ -497,7 +498,7 @@ public abstract class RollingProfileStudy : ClosedBarStudy
     private int _length, _ticks = 1; private decimal _va = 70; private bool _estimate;
     private readonly StudyRowProfile _profile = new();
     private StudyProfileLevels? _levels;
-    private int _windowStart, _uncertainUntil = -1;
+    private int _windowStart, _uncertainUntil = -1, _lastBar = -1;
     private readonly string _prefix;
     private readonly OptionalValueDataSeries _poc, _vah, _val;
 
@@ -529,18 +530,19 @@ public abstract class RollingProfileStudy : ClosedBarStudy
     /// <summary>First bar of the current window.</summary>
     protected int WindowStart => _windowStart;
 
-    protected override void ResetState() { _profile.Clear(grid: true); _levels = null; _uncertainUntil = -1; }
+    protected override void ResetState() { _profile.Clear(grid: true); _levels = null; _uncertainUntil = -1; _lastBar = -1; }
     // A bar without causal coverage (e.g. synthetic OHLC with unknown availability) restarts the window, unless the user
     // opted into estimates: then it is drawn as an estimate, but strategy series stay unavailable while it is in the window.
     protected override void OnCoverageGap(int bar)
     {
+        _lastBar = bar;
         if (_estimate && Candle(bar).Volume > 0) { _uncertainUntil = bar + _length - 1; OnBarClosed(bar); return; }
         _profile.Clear(); _levels = null; _poc.SetUnavailable(bar); _vah.SetUnavailable(bar); _val.SetUnavailable(bar);
     }
 
     protected override void OnBarClosed(int bar)
     {
-        var candle = Candle(bar);
+        var candle = Candle(bar); _lastBar = bar;
         if (_profile.Step == 0) _profile.Reset(StudyRowProfile.RowStep(candle, _ticks), _length);
         _profile.AddBar(candle, _estimate);
         _windowStart = bar - _profile.BarCount + 1;
@@ -557,8 +559,9 @@ public abstract class RollingProfileStudy : ClosedBarStudy
     public override IEnumerable<IndicatorLevel> GetAlertLevels()
     {
         foreach (var level in base.GetAlertLevels()) yield return level;
-        // like the strategy series: no levels while a bar of unknown availability is in the window
-        if (_levels is not { } v || _profile.BarCount < _length || Bars.Count - 1 <= _uncertainUntil) yield break;
+        // like the strategy series: no levels while a bar of unknown availability is in the window (the last processed bar
+        // is kept here, so the levels never depend on the chart's current candles)
+        if (_levels is not { } v || _profile.BarCount < _length || _lastBar <= _uncertainUntil) yield break;
         yield return new IndicatorLevel($"{_prefix}.Poc", "Rolling profile POC", v.Poc, _windowStart);
         yield return new IndicatorLevel($"{_prefix}.Vah", "Rolling profile VAH", v.ValueAreaHigh, _windowStart);
         yield return new IndicatorLevel($"{_prefix}.Val", "Rolling profile VAL", v.ValueAreaLow, _windowStart);

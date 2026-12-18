@@ -168,6 +168,46 @@ public class LibraryStudyEquivalenceTests
         Assert.Throws<ArgumentOutOfRangeException>(() => study.Bars[study.Bars.Count]);
     }
 
+    /// <summary>
+    /// The chart rebuilds its candles (a correction to a shorter or a shifted history) and marks its studies for a
+    /// recalculation that runs at the next update. Until then nothing a study publishes may come from the rebuilt candles:
+    /// its alert levels stay those of the bars it processed (ids built from source-bar times older than the latest kept
+    /// bars included) and its bar list, which would read older bars from the chart, is empty.
+    /// </summary>
+    [Theory]
+    [InlineData(300, 0)]
+    [InlineData(900, 2)]
+    public void Bars_and_alert_levels_never_read_a_rebuilt_chart_before_the_study_recalculates(int rebuiltBars, int shiftHours)
+    {
+        var start = new DateTime(2026, 3, 4, 0, 0, 0, DateTimeKind.Utc); var walk = Walk(900, 3);
+        Func<ClosedBarStudy>[] create = { () => new MarketSessions(), () => new ProfileLevelAlerts { Period = ProfileLevelPeriod.Week } };
+        using var model = Market(start, ChartPeriod.M5, NewYorkEvening, walk);
+        var studies = create.Select(make => Add(model, make())).ToList();
+        var processed = studies.Select(s => s.GetAlertLevels().ToList()).ToList();
+        for (int k = 0; k < studies.Count; k++)
+            Assert.Contains(processed[k], l => l.FromBar < studies[k].Bars.Count - 256); // an id from a bar older than the latest kept ones
+
+        // what a feed delivering a corrected history does: the chart rebuilds and recalculates its studies at the next update
+        model.Data.Trades.Replace(Enumerable.Range(0, rebuiltBars).SelectMany(i => Prints(start.AddHours(shiftHours), ChartPeriod.M5, i, walk[i])));
+        var appended = (Action<int, int>)typeof(InstrumentData).GetField(nameof(InstrumentData.TradesAppended), BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(model.Data)!;
+        appended(0, model.Data.Trades.Count);
+        Assert.Equal(rebuiltBars, model.Series.Count);
+
+        for (int k = 0; k < studies.Count; k++)
+        {
+            Assert.Equal(processed[k], studies[k].GetAlertLevels());
+            Assert.Empty(studies[k].Bars);
+        }
+        Render(model);
+
+        model.Update();
+        for (int k = 0; k < studies.Count; k++)
+        {
+            Assert.Equal(rebuiltBars - 1, studies[k].Bars.Count);
+            Assert.Equal(Add(model, create[k]()).GetAlertLevels(), studies[k].GetAlertLevels());
+        }
+    }
+
     [Fact]
     public void Studies_publish_exactly_what_they_published_before_the_shared_candle_access()
     {
