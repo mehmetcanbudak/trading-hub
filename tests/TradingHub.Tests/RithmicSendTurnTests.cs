@@ -431,6 +431,7 @@ public sealed class RithmicSendTurnTests : IDisposable
     {
         using var server = new FakeRithmicServer { MarketPrice = 5000 };
         server.SeedPosition(true, 2, 5000);
+        server.ReportContract("NQZ6"); // the account's flat NQ position is reported beside ES
         using var session = new RithmicTradingSession(Settings(server));
         session.SendTurnWait = TimeSpan.FromMilliseconds(500);
         using var data = new InstrumentData(Es, new SimulatedFeed());
@@ -448,11 +449,14 @@ public sealed class RithmicSendTurnTests : IDisposable
         Assert.Equal(1, session.ClosesSentAheadOfEarlierSends("ACC1"));
 
         contractGate.TrySetResult();
-        await server.PublishPosition("NQZ6", 0); // the fake reports only ES otherwise: the flat NQ position replay
         await Until(() => Requests(server, "312") == 2 || other.State == OrderStates.Failed, () => otherBroker.LastError ?? "other buy pending");
         Assert.DoesNotContain("A close was sent while this order was still waiting", otherBroker.LastError ?? "", StringComparison.Ordinal);
         Assert.Equal(2, Requests(server, "312"));
         await session.SendsIdle.WaitAsync(Deadline);
+        // The NQ buy moved NQ only: ES stays flat after its close.
+        await Until(() => server.PositionOf("NQZ6") == 1 && otherBroker.Position.Volume == 1, () => otherBroker.LastError ?? "NQ fill not reported");
+        Assert.Equal(0, server.Position);
+        Assert.Equal(0m, broker.Position.Volume);
     }
 
     /// <summary>An entry issued after a close that went ahead of earlier sends is a new request, not refused by it.</summary>
