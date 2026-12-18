@@ -22,6 +22,12 @@ public sealed partial class ChartModel
     /// <summary>Alerts are waiting for their drawing to come back.</summary>
     public bool HasAlertsAwaitingDrawings => AlertsRemovedWithDrawings.Count > 0;
 
+    /// <summary>
+    /// Alerts of the other instruments the chart showed ("feed/symbol"), waiting for it to show them again. The chart owns
+    /// them across instrument switches and hands them to each model; they name this model's indicators by key too.
+    /// </summary>
+    public Dictionary<string, List<ChartAlert>> ParkedAlerts { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>The chart's drawings could not be read: alerts on them are kept, not removed as if the drawings were gone.</summary>
     public bool DrawingsUnreadable { get; set; }
 
@@ -43,13 +49,14 @@ public sealed partial class ChartModel
     }
 
     /// <summary>
-    /// Removing an indicator removes its alerts (also those waiting for their drawing); alerts on later indicators of the
-    /// same type keep pointing at them (their "type#n" key shifts down by one).
+    /// Removing an indicator removes its alerts (also those waiting for their drawing and those parked for other
+    /// instruments, which come back on the same indicators); alerts on later indicators of the same type keep pointing at
+    /// them (their "type#n" key shifts down by one).
     /// </summary>
     private void RemoveAlertsOf(IndicatorSlot slot)
     {
         if (HighlightedLine?.Indicator is { } hk && ChartAlertEngine.SlotOf(this, hk) == slot) HighlightedLine = null;
-        if (Alerts.Count == 0 && AlertsRemovedWithDrawings.Count == 0) return;
+        if (Alerts.Count == 0 && AlertsRemovedWithDrawings.Count == 0 && ParkedAlerts.Count == 0) return;
         string key = ChartAlertEngine.KeyOf(this, slot);
         string type = slot.Indicator.GetType().FullName!;
         var remap = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -63,12 +70,16 @@ public sealed partial class ChartModel
             remap[old] = type + "#" + (int.Parse(old.AsSpan(hash + 1), provider: System.Globalization.CultureInfo.InvariantCulture) - 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        foreach (var list in new[] { Alerts, AlertsRemovedWithDrawings })
+        foreach (var list in ParkedAlerts.Values.Prepend(AlertsRemovedWithDrawings).Prepend(Alerts))
         {
             list.RemoveAll(a => a.Operands().Any(o => o.Indicator == key));
             foreach (var a in list)
                 foreach (var o in a.Operands())
                     if (o.Indicator != null && remap.TryGetValue(o.Indicator, out var to)) o.Indicator = to;
         }
+
+        // an instrument with nothing left waiting is not kept (nor saved) as parked
+        foreach (var (instrument, list) in ParkedAlerts.ToList())
+            if (list.Count == 0) ParkedAlerts.Remove(instrument);
     }
 }
