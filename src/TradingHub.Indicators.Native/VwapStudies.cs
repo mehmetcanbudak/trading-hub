@@ -114,12 +114,12 @@ public class MultiPeriodVwap : Indicator
         if (DrawLegend) FootprintStudyData.Legend(context, ChartInfo.PriceChartContainer.Region, 2, $"Multi-period VWAP: {Status}", Color.LightSkyBlue);
         int bar = _states[0].Count - 1;
         if (!ShowPriceLabels || bar < 0) return;
-        int x = ChartInfo.GetXByBar(bar, false) + 8; decimal tick = InstrumentInfo?.TickSize is > 0 and var t ? t : 0.01m;
+        int x = ChartInfo.GetXByBar(bar, false) + 8; decimal tick = StudyMath.Tick(this);
         for (int k = 0; k < 5; k++)
         {
             var line = _lines[k];
             if (line.VisualType == VisualMode.Hide || line.IsHidden || !line.IsAvailable(bar)) continue;
-            string text = TradingHub.Rendering.UiText.Tr(line.Name) + " " + FootprintStudyData.Nearest(line[bar], tick).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            string text = TradingHub.Rendering.UiText.Tr(line.Name) + " " + StudyMath.PriceText(line[bar], tick);
             context.DrawString(text, FootprintStudyData.SmallFont, line.Color, x, ChartInfo.GetYByPrice(line[bar], false) - 6);
         }
     }
@@ -310,10 +310,9 @@ public class TimedSessionVwap : Indicator
         var (zone, startLocal, endLocal) = Window();
         for (int b = _states.Count; b <= target; b++)
         {
-            var c = GetCandle(b); var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(c.Time, DateTimeKind.Utc), zone);
-            var date = DateOnly.FromDateTime(local); var time = local.TimeOfDay;
-            bool inside = startLocal == endLocal || (startLocal < endLocal ? time >= startLocal && time < endLocal : time >= startLocal || time < endLocal);
-            if (startLocal >= endLocal && time < endLocal) date = date.AddDays(-1);
+            var c = GetCandle(b); var local = StudyMath.LocalTime(c.Time, zone);
+            var time = local.TimeOfDay; var date = StudyMath.WindowOpenDate(local, startLocal, endLocal);
+            bool inside = StudyMath.InLocalWindow(time, startLocal, endLocal);
             var state = b > 0 && _states[b - 1].Date == date ? _states[b - 1] : (date, new WeightedStudyMoments(), StudyCoverage.Missing);
             if (inside)
             {

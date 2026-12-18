@@ -328,7 +328,7 @@ public class LibrarySwingStudiesTests
         var noHeat = Filtered(Plain, () => new StructureScatterPanel { PivotLength = 3, MaximumObjects = 5000, Heatmap = false }, Walk(400));
         var paint = Paint(noHeat, "StructureScatter.Paint");
         Assert.False(paint.Visible);
-        Assert.Contains(Enumerable.Range(0, noHeat.Bars.Count), bar => paint[bar] != null);
+        Assert.Contains(Enumerable.Range(0, 399), bar => paint[bar] != null); // the completed bars of the walk (its chart is gone)
         Assert.True(Paint(Plain(), "StructureScatter.Paint").Visible);
     }
 
@@ -349,7 +349,7 @@ public class LibrarySwingStudiesTests
         Assert.All(noLiquidity.Scene.Marks, m => Assert.False(noLiquidity.IsShown(m)));
         Assert.All(noLiquidity.Scene.Lines, l => Assert.Equal(l.Style != LineDashStyle.Dot, noLiquidity.IsShown(l)));
         var sweep = Series(noLiquidity, "StructureTrend.Sweep");
-        Assert.Contains(Enumerable.Range(0, noLiquidity.Bars.Count), bar => sweep[bar] != 0);
+        Assert.Contains(Enumerable.Range(0, bars.Count - 1), bar => sweep[bar] != 0); // the completed bars (the chart is gone)
 
         // gaps are hidden but their live edges stay alertable
         var noFvg = Filtered(Plain, () => new StructureTrendPanel { SwingLength = 2, MaximumObjects = 5000, ShowFvg = false }, bars);
@@ -360,7 +360,7 @@ public class LibrarySwingStudiesTests
         var noPaint = Filtered(Plain, () => new StructureTrendPanel { SwingLength = 2, MaximumObjects = 5000, ColorCandles = false }, bars);
         var paint = Paint(noPaint, "StructureTrend.Paint");
         Assert.False(paint.Visible);
-        Assert.Contains(Enumerable.Range(0, noPaint.Bars.Count), bar => paint[bar] != null);
+        Assert.Contains(Enumerable.Range(0, bars.Count - 1), bar => paint[bar] != null);
     }
 
     [Fact]

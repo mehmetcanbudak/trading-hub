@@ -50,12 +50,64 @@ public sealed class FlowByExchange : Indicator
     internal sealed class ExchangeRow
     {
         public string Name = "";
-        public readonly List<int> Spot = new(), Perpetual = new();
+        // fixed once the row is built, so copies of a row share them
+        public List<int> Spot = new(), Perpetual = new();
         public decimal Gross, NetSpot, NetPerpetual;
         public decimal Net => NetSpot + NetPerpetual;
+
+        /// <summary>Adds one bar's flow: its spot markets, then its perpetuals (the order every total is summed in).</summary>
+        public void Add(MarketFlowBar f)
+        {
+            foreach (int i in Spot) { Gross += f.Gross(i); NetSpot += f.Net(i); }
+            foreach (int i in Perpetual) { Gross += f.Gross(i); NetPerpetual += f.Net(i); }
+        }
+
+        public ExchangeRow Copy() => new() { Name = Name, Spot = Spot, Perpetual = Perpetual, Gross = Gross, NetSpot = NetSpot, NetPerpetual = NetPerpetual };
+    }
+
+    /// <summary>
+    /// The ranking of a bar window kept between frames. Completed bars are added once, in bar order (the order
+    /// <see cref="Rank"/> adds them, so every total is the same decimal), and only the bars after them (the forming bar)
+    /// are added again for each ranking. A new window start, market list or filter, or a shorter history, starts over.
+    /// </summary>
+    internal sealed class WindowRanking
+    {
+        private List<ExchangeRow> _rows = new();
+        private decimal _unattributed;
+        private int _from = -1, _through;
+        private MarketFilter _filter;
+        private IReadOnlyList<InstrumentSource>? _sources;
+
+        public void Reset() => _from = -1;
+
+        /// <summary>The ranking of bars [<paramref name="from"/>, <paramref name="end"/>) and their unattributed notional.</summary>
+        public (List<ExchangeRow> Ranked, decimal Unattributed) Rank(IReadOnlyList<InstrumentSource> sources, MarketFilter filter, int from, int end,
+            Func<int, MarketFlowBar> flow, Func<int, bool> completed)
+        {
+            if (from != _from || filter != _filter || !ReferenceEquals(sources, _sources) || _through > end)
+            {
+                _rows = Rows(sources, filter); _unattributed = 0;
+                _from = _through = from; _filter = filter; _sources = sources;
+            }
+            for (; _through < end && completed(_through); _through++) Add(_rows, ref _unattributed, flow(_through));
+            var rows = new List<ExchangeRow>(_rows.Count);
+            foreach (var row in _rows) rows.Add(row.Copy());
+            decimal unattributed = _unattributed;
+            for (int b = _through; b < end; b++) Add(rows, ref unattributed, flow(b));
+            return (Ranked(rows), unattributed);
+        }
+
+        private static void Add(List<ExchangeRow> rows, ref decimal unattributed, MarketFlowBar f)
+        {
+            foreach (var row in rows) row.Add(f);
+            unattributed += f.UnattributedBuy + f.UnattributedSell;
+        }
     }
 
     private readonly MarketFlowCache _cache = new();
+    private readonly WindowRanking _ranking = new();
+    // The last ranking window start and what it was found from, so the bars are scanned again only when one changes.
+    private (RankWindow Ranking, int Bars, DateTime End, int Start) _rankStart = (RankWindow.Visible, -1, default, 0);
     // Net notional per market of the bars before the drawn range ("accumulate from the first bar"), kept between frames.
     private decimal[] _before = Array.Empty<decimal>();
     private int _beforeBars;
@@ -103,6 +155,8 @@ public sealed class FlowByExchange : Indicator
     protected override void OnRecalculate()
     {
         _cache.Reset(InstrumentInfo?.Sources ?? Array.Empty<InstrumentSource>(), FlowFormat.PointValue(this));
+        _ranking.Reset();
+        _rankStart = (RankWindow.Visible, -1, default, 0);
         _before = Array.Empty<decimal>();
         _beforeBars = 0;
     }
@@ -118,6 +172,15 @@ public sealed class FlowByExchange : Indicator
     /// <summary>Exchanges of <paramref name="sources"/> with their totals over <paramref name="bars"/>, ranked by gross notional (zero-notional exchanges dropped).</summary>
     internal static List<ExchangeRow> Rank(IReadOnlyList<InstrumentSource> sources, IEnumerable<MarketFlowBar> bars, MarketFilter filter)
     {
+        var rows = Rows(sources, filter);
+        foreach (var f in bars)
+            foreach (var row in rows) row.Add(f);
+        return Ranked(rows);
+    }
+
+    /// <summary>One row per exchange of <paramref name="sources"/> (in source order) with the indexes of its markets that pass <paramref name="filter"/>.</summary>
+    private static List<ExchangeRow> Rows(IReadOnlyList<InstrumentSource> sources, MarketFilter filter)
+    {
         var rows = new Dictionary<string, ExchangeRow>(StringComparer.Ordinal);
         for (int i = 0; i < sources.Count; i++)
         {
@@ -125,22 +188,22 @@ public sealed class FlowByExchange : Indicator
             if (!rows.TryGetValue(s.Venue, out var row)) rows[s.Venue] = row = new ExchangeRow { Name = s.Venue };
             if (s.IsSpot ? filter != MarketFilter.Perpetual : filter != MarketFilter.Spot) (s.IsSpot ? row.Spot : row.Perpetual).Add(i);
         }
-        foreach (var f in bars)
-            foreach (var row in rows.Values)
-            {
-                foreach (int i in row.Spot) { row.Gross += f.Gross(i); row.NetSpot += f.Net(i); }
-                foreach (int i in row.Perpetual) { row.Gross += f.Gross(i); row.NetPerpetual += f.Net(i); }
-            }
-        return rows.Values.Where(r => r.Gross > 0).OrderByDescending(r => r.Gross).ThenBy(r => r.Name, StringComparer.Ordinal).ToList();
+        return rows.Values.ToList();
     }
+
+    private static List<ExchangeRow> Ranked(IEnumerable<ExchangeRow> rows) =>
+        rows.Where(r => r.Gross > 0).OrderByDescending(r => r.Gross).ThenBy(r => r.Name, StringComparer.Ordinal).ToList();
 
     private int RankStart(int first)
     {
         if (Ranking == RankWindow.Visible) return first;
         var span = Ranking switch { RankWindow.Minutes15 => TimeSpan.FromMinutes(15), RankWindow.Hour1 => TimeSpan.FromHours(1), _ => TimeSpan.FromHours(24) };
         var end = GetCandle(CurrentBar - 1).Time + (ChartInfo?.GetTimeFrameTypeChartPeriod() ?? TimeSpan.Zero);
+        // the start depends only on the window, the bar count and the window end (a recalculation forgets it)
+        if (_rankStart.Ranking == Ranking && _rankStart.Bars == CurrentBar && _rankStart.End == end) return _rankStart.Start;
         int b = CurrentBar - 1;
         while (b > 0 && GetCandle(b - 1).Time >= end - span) b--;
+        _rankStart = (Ranking, CurrentBar, end, b);
         return b;
     }
 
@@ -163,10 +226,8 @@ public sealed class FlowByExchange : Indicator
         int rankFrom = RankStart(first);
         _cache.Retain(rankFrom, CurrentBar - 1, first, last);
         var before = SinceStart ? NetBefore(first) : null;
-        var window = Enumerable.Range(rankFrom, CurrentBar - rankFrom).Select(Flow).ToList();
-        var ranked = Rank(sources, window, Markets);
+        var (ranked, unattributed) = _ranking.Rank(sources, Markets, rankFrom, CurrentBar, Flow, b => GetCandle(b).IsCandleFinished);
         decimal total = ranked.Sum(x => x.Gross);
-        decimal unattributed = window.Sum(f => f.UnattributedBuy + f.UnattributedSell);
         var shown = ranked.Take(Math.Clamp(MaxRows, 1, 16)).ToList();
         RankedExchanges = ranked.Select(x => x.Name).ToList();
         int hidden = ranked.Count - shown.Count;

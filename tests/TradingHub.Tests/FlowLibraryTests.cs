@@ -100,6 +100,102 @@ public sealed class FlowLibraryTests : IDisposable
     }
 
     [Fact]
+    public void Window_ranking_kept_between_frames_equals_ranking_the_whole_window_to_the_last_decimal_digit()
+    {
+        var sources = new[]
+        {
+            new InstrumentSource("binance-futures", "Binance Futures", "Binance", false), new InstrumentSource("bybit-linear", "Bybit", "Bybit", false),
+            new InstrumentSource("binance-spot", "Binance Spot", "Binance", true), new InstrumentSource("okx-swap", "OKX Swap", "OKX", false),
+            new InstrumentSource("coinbase-spot", "Coinbase", "Coinbase", true),
+        };
+        var index = sources.Select((s, i) => (s.Identity, i)).ToDictionary(x => x.Identity, x => x.i);
+        string[] markets = sources.Select(s => s.Identity).Append("unknown-venue").ToArray();
+        var random = new Random(41);
+        // notionals with up to 28 significant digits, so sums round and only the same order of additions gives the same decimal
+        MarketFlowBar Bar() => MarketFlowBar.Build(Enumerable.Range(0, random.Next(0, 7)).Select(_ => new BarTrade(Start,
+            random.Next(1, 99_999_999) + random.Next(0, 999_999_999) * 0.000_000_001m, random.Next(1, 9_999) + random.Next(0, 999_999_999) * 0.000_000_001m,
+            random.Next(2) == 0 ? TradeSide.Buy : TradeSide.Sell, From(markets[random.Next(markets.Length)]))).ToList(), index, sources.Length);
+        static string Text(IEnumerable<FlowByExchange.ExchangeRow> rows) =>
+            string.Join("|", rows.Select(r => FormattableString.Invariant($"{r.Name}:{r.Gross}:{r.NetSpot}:{r.NetPerpetual}")));
+
+        var flows = new List<MarketFlowBar> { Bar() };
+        var ranking = new FlowByExchange.WindowRanking();
+        int from = 0; var filter = FlowByExchange.MarketFilter.Both;
+        for (int frame = 0; frame < 900; frame++)
+        {
+            if (random.Next(3) == 0) flows.Add(Bar()); // the forming bar closes and a new one forms
+            else flows[^1] = Bar(); // more prints into the forming bar
+            int end = flows.Count;
+            // the window grows, slides with time, jumps when scrolled and its filter changes, as frames do
+            from = frame switch
+            {
+                < 200 => 0,
+                < 500 => Math.Max(0, end - 40),
+                _ => random.Next(8) == 0 ? random.Next(0, end) : Math.Max(from, end - 60),
+            };
+            if (frame % 97 == 0) filter = (FlowByExchange.MarketFilter)(((int)filter + 1) % 3);
+            if (frame == 700) { flows.RemoveRange(flows.Count - 5, 5); end = flows.Count; from = Math.Min(from, end - 1); } // a shorter history
+            var (ranked, unattributed) = ranking.Rank(sources, filter, from, end, b => flows[b], b => b < flows.Count - 1);
+            var window = flows.Skip(from).Take(end - from).ToList();
+            Assert.Equal(Text(FlowByExchange.Rank(sources, window, filter)), Text(ranked));
+            Assert.Equal(window.Sum(f => f.UnattributedBuy + f.UnattributedSell).ToString(System.Globalization.CultureInfo.InvariantCulture),
+                unattributed.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+    }
+
+    [Fact]
+    public void Flow_by_exchange_ranking_at_every_frame_equals_ranking_the_whole_window()
+    {
+        FakeVenue[] venues =
+        {
+            new("binance-futures", "Binance Futures", "Binance", false), new("bybit-linear", "Bybit", "Bybit", false), new("binance-spot", "Binance Spot", "Binance", true),
+            new("okx-swap", "OKX Swap", "OKX", false), new("coinbase-spot", "Coinbase", "Coinbase", true),
+        };
+        var feed = new AggregateFeed(venues);
+        var instrument = new Instrument { Symbol = "BTCUSDT", FeedId = AggregateFeed.FeedId, TickSize = 0.1m, VolumeStep = 0.001m, BaseAsset = "BTC", QuoteAsset = "USDT" };
+        var data = new InstrumentData(instrument, feed) { RecordLive = false };
+        try
+        {
+            string[] markets = { "binance-futures", "bybit-linear", "binance-spot", "okx-swap", "coinbase-spot", "unknown-venue" };
+            var random = new Random(23); long id = 0; int second = 0;
+            Trade Next()
+            {
+                second += random.Next(5, 40);
+                var side = random.Next(3) == 0 ? TradeSide.None : random.Next(2) == 0 ? TradeSide.Buy : TradeSide.Sell;
+                // most prints go to a venue that changes every half hour, so the short windows re-rank as they slide
+                int market = random.Next(10) < 6 ? second / 1800 % 5 : random.Next(markets.Length);
+                return new Trade(++id, Start.AddSeconds(second), 80000 + random.Next(-5000, 5000) * 0.1m, random.Next(1, 40000) * 0.001m, side, From(markets[market]));
+            }
+            while (second < 26 * 3600) data.Trades.Add(Next()); // more than the 24-hour window of M5 bars
+            using var model = new ChartModel(data, ChartPeriod.M5, new ChartSettings { TimeZoneId = "UTC", Style = ChartStyle.Candles });
+            var studies = (from ranking in Enum.GetValues<FlowByExchange.RankWindow>()
+                           from filter in Enum.GetValues<FlowByExchange.MarketFilter>()
+                           select new FlowByExchange { Ranking = ranking, Markets = filter }).ToList();
+            foreach (var study in studies) Assert.Null(model.AddIndicator(study, applyDefaultColors: false).Error);
+            model.Viewport.BarWidth = 6;
+            using var surface = SKSurface.Create(new SKImageInfo(1400, 1000));
+            var frames = new System.Text.StringBuilder();
+            for (int frame = 0; frame < 40; frame++)
+            {
+                // live prints into the forming bar, several new bars and the window start moving over the frames
+                for (int k = 0; k < 9; k++) data.Trades.Add(Next());
+                model.Update(); model.Update();
+                new ChartRenderer().Render(surface.Canvas, model, 1400, 1000, new ChartRenderState());
+                Assert.All(model.Indicators, slot => Assert.Null(slot.Error));
+                foreach (var study in studies) frames.Append(string.Join(",", study.RankedExchanges)).Append('\n');
+            }
+            // the rankings drawn before the window totals were kept between frames
+            Assert.Equal("F20B0A7E527BF893DFD39B08AFF49917B006486A3BAF391DAB54A082BA9DA661",
+                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(frames.ToString()))));
+        }
+        finally
+        {
+            data.Dispose(); feed.Dispose();
+            foreach (var venue in venues) venue.Dispose();
+        }
+    }
+
+    [Fact]
     public void Flow_studies_render_on_an_aggregate_chart_and_lamps_count_only_measured_prints()
     {
         var fixture = Aggregate((data, next) =>

@@ -2,6 +2,7 @@
 // jjuangutierrez/trading-hub @ 8ceaf4c43e50edb29e96bfc17ae5c8f19b7e17d9. Original contributors retain copyright.
 // Calendar/causal helpers are independent; KVP capability reference gouqizi2214730-source/trading-hub
 // @ 50220ba91613161685f84384825d855cb4dbeb76. MIT with Commons Clause; see LICENSE and THIRD_PARTY_NOTICES.md.
+using System.Globalization;
 using TradingHub.Market;
 
 namespace TradingHub.Indicators.Native;
@@ -98,16 +99,8 @@ internal static class StudyMath
     internal static bool IsPeriodOpening(IndicatorCandle candle, StudyTimeFrame frame)
     {
         if (frame == StudyTimeFrame.Chart) return true;
-        var date = candle.SessionDate;
         if (Duration(frame) > TimeSpan.Zero) return candle.Time.Ticks == PeriodKey(candle, frame);
-        var first = frame switch
-        {
-            StudyTimeFrame.Week => date.AddDays(-((int)date.DayOfWeek + 6) % 7),
-            StudyTimeFrame.Month => new DateOnly(date.Year, date.Month, 1),
-            StudyTimeFrame.Quarter => new DateOnly(date.Year, 1 + (date.Month - 1) / 3 * 3, 1),
-            StudyTimeFrame.Year => new DateOnly(date.Year, 1, 1), _ => date
-        };
-        return candle.Time == candle.SessionStartUtc(first);
+        return candle.Time == candle.SessionStartUtc(PeriodStart(candle.SessionDate, frame));
     }
     internal static bool CanResolve(string? sourceCode, StudyTimeFrame target)
     {
@@ -128,14 +121,7 @@ internal static class StudyMath
         if (frame == StudyTimeFrame.Chart) return (candle.Time, candle.AvailableAt > candle.Time ? candle.AvailableAt : candle.Time.AddTicks(1));
         var duration = Duration(frame);
         if (duration > TimeSpan.Zero) { var start = new DateTime(PeriodKey(candle, frame), DateTimeKind.Utc); return (start, start.Add(duration)); }
-        var date = candle.SessionDate;
-        var first = frame switch
-        {
-            StudyTimeFrame.Week => date.AddDays(-((int)date.DayOfWeek + 6) % 7),
-            StudyTimeFrame.Month => new DateOnly(date.Year, date.Month, 1),
-            StudyTimeFrame.Quarter => new DateOnly(date.Year, 1 + (date.Month - 1) / 3 * 3, 1),
-            StudyTimeFrame.Year => new DateOnly(date.Year, 1, 1), _ => date
-        };
+        var first = PeriodStart(candle.SessionDate, frame);
         var end = frame switch
         {
             StudyTimeFrame.Week => first.AddDays(7), StudyTimeFrame.Month => first.AddMonths(1),
@@ -153,7 +139,7 @@ internal static class StudyMath
     internal static DateTime ShiftSessionCalendar(IndicatorCandle candle, StudyTimeFrame frame, int amount)
     {
         var zone = candle.SessionTimeZone;
-        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(candle.Time, DateTimeKind.Utc), zone);
+        var local = LocalTime(candle.Time, zone);
         var session = candle.SessionDate;
         int dayOffset = DateOnly.FromDateTime(local).DayNumber - session.DayNumber;
         var shifted = frame switch
@@ -187,18 +173,89 @@ internal static class StudyMath
     }
     internal static long PeriodKey(IndicatorCandle c, StudyTimeFrame period)
     {
-        var date = c.SessionDate;
-        return period switch
+        switch (period)
         {
-            StudyTimeFrame.Day => date.DayNumber,
-            StudyTimeFrame.Week => date.DayNumber - ((int)date.DayOfWeek + 6) % 7,
-            StudyTimeFrame.Month => date.Year * 12L + date.Month - 1,
-            StudyTimeFrame.Quarter => date.Year * 4L + (date.Month - 1) / 3,
-            StudyTimeFrame.Year => date.Year,
-            StudyTimeFrame.Chart => c.Time.Ticks,
-            _ => c.SessionStartUtc(date).Ticks + (c.Time.Ticks - c.SessionStartUtc(date).Ticks) / Duration(period).Ticks * Duration(period).Ticks
-        };
+            case StudyTimeFrame.Day or StudyTimeFrame.Week or StudyTimeFrame.Month or StudyTimeFrame.Quarter or StudyTimeFrame.Year:
+                return CalendarKey(c.SessionDate, period);
+            case StudyTimeFrame.Chart:
+                return c.Time.Ticks;
+            default:
+                var date = c.SessionDate;
+                return c.SessionStartUtc(date).Ticks + (c.Time.Ticks - c.SessionStartUtc(date).Ticks) / Duration(period).Ticks * Duration(period).Ticks;
+        }
     }
+
+    /// <summary>
+    /// Key of the exchange-session calendar period containing session date <paramref name="date"/>: the session day, the
+    /// Monday-based week, the calendar month, quarter or year (any other frame keys by day).
+    /// </summary>
+    internal static long CalendarKey(DateOnly date, StudyTimeFrame frame) => frame switch
+    {
+        StudyTimeFrame.Week => date.DayNumber - ((int)date.DayOfWeek + 6) % 7,
+        StudyTimeFrame.Month => date.Year * 12L + date.Month - 1,
+        StudyTimeFrame.Quarter => date.Year * 4L + (date.Month - 1) / 3,
+        StudyTimeFrame.Year => date.Year,
+        _ => date.DayNumber,
+    };
+
+    /// <summary>First session date of the calendar period (see <see cref="CalendarKey"/>) containing <paramref name="date"/>.</summary>
+    internal static DateOnly PeriodStart(DateOnly date, StudyTimeFrame frame) => frame switch
+    {
+        StudyTimeFrame.Week => date.AddDays(-((int)date.DayOfWeek + 6) % 7),
+        StudyTimeFrame.Month => new DateOnly(date.Year, date.Month, 1),
+        StudyTimeFrame.Quarter => new DateOnly(date.Year, 1 + (date.Month - 1) / 3 * 3, 1),
+        StudyTimeFrame.Year => new DateOnly(date.Year, 1, 1),
+        _ => date,
+    };
+
+    /// <summary>The frame of an exchange-session calendar period.</summary>
+    internal static StudyTimeFrame Frame(StudyCalendar calendar) => calendar switch
+    {
+        StudyCalendar.Week => StudyTimeFrame.Week,
+        StudyCalendar.Month => StudyTimeFrame.Month,
+        StudyCalendar.Quarter => StudyTimeFrame.Quarter,
+        StudyCalendar.Year => StudyTimeFrame.Year,
+        _ => StudyTimeFrame.Day,
+    };
+
+    /// <summary>Wall-clock time of <paramref name="utc"/> in <paramref name="zone"/>.</summary>
+    internal static DateTime LocalTime(DateTime utc, TimeZoneInfo zone) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone);
+
+    /// <summary>UTC instant of a local wall time; skipped times move forward, repeated times take the later instant.</summary>
+    internal static DateTime LocalToUtc(DateTime local, TimeZoneInfo zone)
+    {
+        local = DateTime.SpecifyKind(local, DateTimeKind.Unspecified);
+        while (zone.IsInvalidTime(local)) local = local.AddMinutes(30);
+        return TimeZoneInfo.ConvertTimeToUtc(local, zone);
+    }
+
+    /// <summary>UTC start of the local clock hour containing <paramref name="utc"/> (the repeated autumn hour stays two hours).</summary>
+    internal static DateTime HourStartUtc(DateTime utc, TimeZoneInfo zone)
+    {
+        var u = DateTime.SpecifyKind(utc, DateTimeKind.Utc); var offset = zone.GetUtcOffset(u); var local = u + offset;
+        return DateTime.SpecifyKind(local.Date.AddHours(local.Hour) - offset, DateTimeKind.Utc);
+    }
+
+    /// <summary>
+    /// Whether local time of day <paramref name="time"/> lies in the daily window [<paramref name="start"/>,
+    /// <paramref name="end"/>); a window ending at or before its start runs overnight, and equal ends cover the whole day.
+    /// </summary>
+    internal static bool InLocalWindow(TimeSpan time, TimeSpan start, TimeSpan end) =>
+        start == end || (start < end ? time >= start && time < end : time >= start || time < end);
+
+    /// <summary>The local date the daily window containing <paramref name="local"/> opened on (the day before, after midnight in an overnight window).</summary>
+    internal static DateOnly WindowOpenDate(DateTime local, TimeSpan start, TimeSpan end)
+    {
+        var date = DateOnly.FromDateTime(local);
+        return start >= end && local.TimeOfDay < end ? date.AddDays(-1) : date;
+    }
+
+    /// <summary>The chart's tick size, or 0.01 when the instrument does not report one.</summary>
+    internal static decimal Tick(Indicator study) => study.InstrumentInfo?.TickSize is > 0 and var t ? t : 0.01m;
+
+    /// <summary>A price rounded to <paramref name="tick"/> as invariant text.</summary>
+    internal static string PriceText(decimal price, decimal tick) => FootprintStudyData.Nearest(price, tick).ToString(CultureInfo.InvariantCulture);
+
     internal static TimeSpan Duration(StudyTimeFrame frame) => frame switch
     {
         StudyTimeFrame.Minute => TimeSpan.FromMinutes(1), StudyTimeFrame.Minutes2 => TimeSpan.FromMinutes(2),

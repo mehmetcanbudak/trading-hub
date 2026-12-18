@@ -18,8 +18,11 @@ internal static class SweepMath
     /// </summary>
     internal static (bool Bull, decimal Top, decimal Bottom)? Gap(IReadOnlyList<StudyBar> bars, int bar, decimal min)
     {
-        if (bar < 2 || !bars[bar - 2].Causal || !bars[bar - 1].Causal || !bars[bar].Causal) return null;
-        var a = bars[bar - 2]; var c = bars[bar];
+        if (bar < 2) return null;
+        var a = bars[bar - 2];
+        if (!a.Causal || !bars[bar - 1].Causal) return null;
+        var c = bars[bar];
+        if (!c.Causal) return null;
         if (c.Low > a.High && c.Low - a.High >= min) return (true, c.Low, a.High);
         if (c.High < a.Low && a.Low - c.High >= min) return (false, a.Low, c.High);
         return null;
@@ -991,13 +994,15 @@ public class GapFillBreakouts : ClosedBarStudy
     {
         int p = bar - PivotLength;
         if (p - PivotLength < 0) return (null, null, -1);
-        decimal ph = Math.Max(Bars[p].Open, Bars[p].Close), pl = Math.Min(Bars[p].Open, Bars[p].Close);
+        var pivot = Bars[p];
+        decimal ph = Math.Max(pivot.Open, pivot.Close), pl = Math.Min(pivot.Open, pivot.Close);
         bool isHigh = true, isLow = true;
         for (int k = p - PivotLength; k <= bar && (isHigh || isLow); k++)
         {
-            if (!Bars[k].Causal) return (null, null, -1);
+            var b = k == p ? pivot : Bars[k];
+            if (!b.Causal) return (null, null, -1);
             if (k == p) continue;
-            decimal hk = Math.Max(Bars[k].Open, Bars[k].Close), lk = Math.Min(Bars[k].Open, Bars[k].Close);
+            decimal hk = Math.Max(b.Open, b.Close), lk = Math.Min(b.Open, b.Close);
             if (k < p ? hk > ph : hk >= ph) isHigh = false;
             if (k < p ? lk < pl : lk <= pl) isLow = false;
         }

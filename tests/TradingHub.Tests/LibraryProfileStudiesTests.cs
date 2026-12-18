@@ -242,7 +242,7 @@ public class LibraryProfileStudiesTests
     public void Reversion_bar_painting_is_display_only()
     {
         var filtered = AssertDisplayOnly(() => new ValueAreaReversion { DevelopingSessionSignals = true }, () => new ValueAreaReversion { DevelopingSessionSignals = true, ColorBars = false }, Walk(400), ChartPeriod.M15);
-        Assert.All(Enumerable.Range(0, filtered.Bars.Count), bar => Assert.Null(Paint(filtered)[bar]));
+        Assert.All(Enumerable.Range(0, 399), bar => Assert.Null(Paint(filtered)[bar])); // the completed bars of the walk (its chart is gone)
 
         var bars = SessionA.Concat(new[] { Flat(106, 40), new Ohlc(106, 106, 103, 103, 40), Flat(103, 40) }).ToList();
         using var model = Model(Start, ChartPeriod.H4, null, bars);

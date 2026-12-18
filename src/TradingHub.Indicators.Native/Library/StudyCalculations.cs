@@ -52,15 +52,18 @@ public static class StudySwings
         left = Math.Max(1, left); right = Math.Max(1, right);
         int p = bar - right;
         if (p - left < 0 || bar >= bars.Count) return (null, null);
+        // each bar is read once: a bar list may build its values on demand from the chart's candles
+        var pivot = bars[p];
         bool hi = true, lo = true;
         for (int k = p - left; k <= bar && (hi || lo); k++)
         {
-            if (!bars[k].Causal) return (null, null);
+            var b = k == p ? pivot : bars[k];
+            if (!b.Causal) return (null, null);
             if (k == p) continue;
-            if (k < p ? bars[k].High > bars[p].High : bars[k].High >= bars[p].High) hi = false;
-            if (k < p ? bars[k].Low < bars[p].Low : bars[k].Low <= bars[p].Low) lo = false;
+            if (k < p ? b.High > pivot.High : b.High >= pivot.High) hi = false;
+            if (k < p ? b.Low < pivot.Low : b.Low <= pivot.Low) lo = false;
         }
-        return (hi ? new StudySwing(p, bar, bars[p].High, true) : null, lo ? new StudySwing(p, bar, bars[p].Low, false) : null);
+        return (hi ? new StudySwing(p, bar, pivot.High, true) : null, lo ? new StudySwing(p, bar, pivot.Low, false) : null);
     }
 }
 
@@ -92,9 +95,9 @@ public sealed class LocalSessionWindow
     /// <summary>Whether <paramref name="utc"/> opens inside the window, and the trading date the window belongs to.</summary>
     public bool Contains(DateTime utc, out DateOnly tradingDate)
     {
-        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone);
+        var local = StudyMath.LocalTime(utc, Zone);
         var t = local.TimeOfDay; var date = DateOnly.FromDateTime(local);
-        bool inside = Overnight ? t >= Start || t < End : t >= Start && t < End;
+        bool inside = StudyMath.InLocalWindow(t, Start, End);
         // an overnight window belongs to the date it ends on (as futures sessions do)
         tradingDate = Overnight && t >= Start ? date.AddDays(1) : date;
         return inside && tradingDate.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday);
@@ -106,12 +109,7 @@ public sealed class LocalSessionWindow
     /// <summary>The UTC instant the window of <paramref name="tradingDate"/> closes (DST-correct; skipped local times move forward).</summary>
     public DateTime EndUtc(DateOnly tradingDate) => Utc(tradingDate, End);
 
-    private DateTime Utc(DateOnly day, TimeSpan time)
-    {
-        var local = DateTime.SpecifyKind(day.ToDateTime(TimeOnly.FromTimeSpan(time)), DateTimeKind.Unspecified);
-        while (Zone.IsInvalidTime(local)) local = local.AddMinutes(30);
-        return TimeZoneInfo.ConvertTimeToUtc(local, Zone);
-    }
+    private DateTime Utc(DateOnly day, TimeSpan time) => StudyMath.LocalToUtc(day.ToDateTime(TimeOnly.FromTimeSpan(time)), Zone);
 
     private static readonly Dictionary<WorldSession, LocalSessionWindow> Presets = new()
     {
