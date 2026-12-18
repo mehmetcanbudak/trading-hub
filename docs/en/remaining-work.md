@@ -28,7 +28,7 @@ Decided and closed: D1–D6 and D10 (2026-11-19), D4's bound fixed in #30.
    - Removing an indicator updates alerts parked for other instruments.
    - Candle refreshes keep cached bars that a re-anchored fresh bar does not overlap.
    - Library studies read the chart's candles instead of a private copy.
-3. **P1 — CPU and memory.** Compare with the baseline taken after the 2026-12-18 install (see the dashboard). Before it, the app was observed at about one busy core and ~7 GB with a live footprint chart on 757,020 bars.
+3. **P1 — CPU and memory.** After the 2026-12-18 install the app settled at 31–37 % of one core and ~365 MB in its first 3 minutes with the restored workspace. Earlier it was observed at about one busy core and ~7 GB with a live footprint chart on 757,020 bars. Compare the two with that chart open.
 
 ## 3. C# app: engineering follow-ups
 
