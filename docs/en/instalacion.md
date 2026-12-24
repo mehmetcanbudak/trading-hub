@@ -69,7 +69,8 @@ The build script temporarily adds `~/.dotnet` to its own PATH; no shell configur
 - Publishes a self-contained Release build for the Mac's architecture: `osx-arm64` on Apple Silicon, `osx-x64` on Intel. Set `TH_RID=osx-arm64` or `TH_RID=osx-x64` (in the environment or `build.local.env`) to choose explicitly; detection uses the hardware, so a Rosetta terminal on Apple Silicon still builds `osx-arm64`.
 - Assembles the bundle in a temporary directory, outside Desktop: iCloud-added extended attributes can break code signing.
 - Signs the app and places a copy in `dist/Trading Hub.app`.
-- With `--install`, removes the existing `/Applications/Trading Hub.app`, preserves the signed bundle's extended attributes while copying it, and performs strict/deep signature verification. Back up an existing bundle first if you need a rollback. Stripping extended attributes after signing can invalidate managed-assembly signatures; metadata removal is only safe before signing.
+- With `--install`, refuses to continue while the installed app is running, then keeps a compared copy of the installed app and of your profile (settings, connections without secrets, accounts, drawings, live state; not the downloadable market history) in a dated folder under `~/Library/Application Support/Trading Hub Backups`. The copies share disk space with the originals until either changes; delete old ones when you no longer need them.
+- It then replaces `/Applications/Trading Hub.app`, preserves the signed bundle's extended attributes while copying it, and performs strict/deep signature verification. Stripping extended attributes after signing can invalidate managed-assembly signatures; metadata removal is only safe before signing.
 
 Without `--install`, Applications is untouched.
 

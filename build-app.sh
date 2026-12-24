@@ -1,6 +1,8 @@
 #!/bin/zsh
 # Build Trading Hub.app for macOS. Usage: ./build-app.sh [--install]
 # Stage/sign outside Desktop: iCloud extended attributes can break code signing.
+# --install first keeps a verified rollback copy of the installed app and of your settings, accounts and drawings
+# (not market history) in "~/Library/Application Support/Trading Hub Backups".
 # Optional git-ignored build.local.env can supply BUNDLE_ID, SIGN_IDENTITY and TH_RID.
 # TH_RID selects the architecture: osx-arm64 (Apple Silicon) or osx-x64 (Intel). A caller-supplied
 # TH_RID wins over build.local.env; otherwise the Mac's hardware decides, even from a Rosetta shell.
@@ -22,6 +24,32 @@ case "$RID" in
   *) echo "Unsupported TH_RID '$RID': use osx-arm64 or osx-x64" >&2; exit 2 ;;
 esac
 echo "Target: $RID"
+
+require_quit() {
+  if pgrep -f "^/Applications/$NAME.app/Contents/MacOS/" >/dev/null; then
+    echo "$NAME is running. Quit it with its own Quit action (it checks positions and orders first), then run this again." >&2
+    exit 1
+  fi
+}
+
+# Copy-on-write clones on APFS, so a backup takes almost no space until files change. Market history (Ticks, Klines)
+# can be downloaded again, is never written by the installer and is left out.
+backup_installed() {
+  local profile="${TRADINGHUB_DATA_DIR:-$HOME/Library/Application Support/$NAME}"
+  local backup="$HOME/Library/Application Support/$NAME Backups/$(date +%Y%m%d-%H%M%S)"
+  mkdir -p "$backup/profile"
+  cp -Rpc "/Applications/$NAME.app" "$backup/$NAME.app"
+  diff -rq "/Applications/$NAME.app" "$backup/$NAME.app"
+  local item
+  for item in "$profile"/*(N); do
+    case "${item:t}" in Ticks|Klines|crash.log) continue ;; esac
+    cp -Rpc "$item" "$backup/profile/"
+    diff -rq "$item" "$backup/profile/${item:t}"
+  done
+  echo "Rollback copy: $backup"
+}
+
+[ "$1" = "--install" ] && require_quit
 VERSION="$(dotnet msbuild src/TradingHub.App/TradingHub.App.csproj -nologo -getProperty:Version)"
 
 # TH_OUT / TH_STAGE override the output/staging directories (defaults: dist and a temporary directory).
@@ -69,6 +97,8 @@ rm -rf "$OUT/$NAME.app"
 ditto "$APP" "$OUT/$NAME.app"
 echo "Built: $APP"
 if [ "$1" = "--install" ]; then
+  require_quit
+  if [ -d "/Applications/$NAME.app" ]; then backup_installed; fi
   rm -rf "/Applications/$NAME.app"
   # Managed assemblies carry signing metadata in extended attributes; preserve it after signing.
   ditto "$APP" "/Applications/$NAME.app"

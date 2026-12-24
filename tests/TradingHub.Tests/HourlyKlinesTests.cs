@@ -223,6 +223,31 @@ public sealed class HourlyKlinesTests : IDisposable
         finally { KlineHistory.CacheRoot = previousRoot; }
     }
 
+    /// <summary>Earlier versions could store a few quarter-hour bars as hourly ones. Far enough apart, they look like
+    /// hourly bars of a re-anchored venue and pass validation; the daily refresh then replaces every one of them.</summary>
+    [Fact]
+    public async Task SparseFinerBarsStoredAsHourlyAreReplacedByTheNextRefresh()
+    {
+        string? previousRoot = KlineHistory.CacheRoot;
+        KlineHistory.CacheRoot = Path.Combine(_root, "candles");
+        try
+        {
+            var month = ClosedMonth();
+            var hourly = new HourlySource((from, to) => Bars(from, to, TimeSpan.FromHours(1)));
+            await KlineHistory.LoadAsync(hourly, _instrument, month, month.AddDays(1), 60, 0, null, CancellationToken.None);
+            string path = Assert.Single(CacheFiles());
+            var sparse = new[] { 15, 165, 345, 600 }.Select(minute =>
+                (month.AddMinutes(minute), new TradeProvenance(DataQuality.Synthetic, 3600, _instrument.Key, 0, 0, true, minute * 60 % 3600))).ToList();
+            RewriteCache(path, Payload(sparse, volume: 42), DateTime.UtcNow.AddDays(-3));
+
+            var loaded = await KlineHistory.LoadAsync(hourly, _instrument, month, month.AddDays(1), 60, 0, null, CancellationToken.None);
+
+            Assert.Equal(Enumerable.Range(0, 24).Select(hour => Ms(month.AddHours(hour))), loaded.Select(bar => bar.OpenTimeMs));
+            Assert.All(loaded, bar => Assert.Equal(1m, bar.Volume));
+        }
+        finally { KlineHistory.CacheRoot = previousRoot; }
+    }
+
     [Fact]
     public async Task ARefreshOfAClosedMonthKeepsCachedBarsTheProviderNoLongerServes()
     {

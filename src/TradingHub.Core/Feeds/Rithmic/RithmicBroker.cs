@@ -377,7 +377,8 @@ public sealed class RithmicBroker : ITradingAccount, IThreadSafeOrderEntry, ITra
             {
                 inOrder = await sendTurn.WaitAsync(boundedSend, _cts.Token).ConfigureAwait(false);
                 var (sym, exch) = await ContractAsync().ConfigureAwait(false);
-                await WaitForNativeReplayAsync(sym, exch).ConfigureAwait(false);
+                await WaitForNativeReplayAsync(sym, exch, boundedSend ? null :
+                    "Not sent: Rithmic has not reported this contract's position for 30 seconds, so the order was not sent. Check the connection and the position at Rithmic.").ConfigureAwait(false);
                 int priceType = type == OrderTypes.Market ? 2 : type == OrderTypes.Stop ? 4 : 1;
                 decimal px = price > 0 ? Instrument.RoundPrice(price) : 0;
                 var basket = await _session.PlaceOwnedAsync(_account, sym, exch, dir == OrderDirections.Buy, priceType, q, px, px, tag, _cts.Token, () =>
@@ -598,12 +599,13 @@ public sealed class RithmicBroker : ITradingAccount, IThreadSafeOrderEntry, ITra
     private async Task ReplaceAsync(Order order, RithmicOrderState state, Replacement replacement, NativeSendTurns.Turn sendTurn)
     {
         bool inOrder = true;
+        bool reducing = replacement.Intent.Request.Protective || replacement.Intent.Request.ReduceOnly;
         try
         {
-            inOrder = await sendTurn.WaitAsync(replacement.Intent.Request.Protective || replacement.Intent.Request.ReduceOnly,
-                _cts.Token).ConfigureAwait(false);
+            inOrder = await sendTurn.WaitAsync(reducing, _cts.Token).ConfigureAwait(false);
             var (symbol, exchange) = await ContractAsync().ConfigureAwait(false);
-            await WaitForNativeReplayAsync(symbol, exchange).ConfigureAwait(false);
+            await WaitForNativeReplayAsync(symbol, exchange, reducing ? null :
+                "Not amended: Rithmic has not reported this contract's position for 30 seconds, so the amendment was not sent. Check the order at Rithmic.").ConfigureAwait(false);
             await _session.ModifyOwnedAsync(_account, state, replacement.TotalQuantity, replacement.Price, _cts.Token, () =>
             {
                 lock (_gate)
@@ -665,10 +667,15 @@ public sealed class RithmicBroker : ITradingAccount, IThreadSafeOrderEntry, ITra
     }
 
 
-    private async Task WaitForNativeReplayAsync(string symbol, string exchange)
+    /// <param name="refusal">Why the request is refused once <see cref="RithmicTradingSession.UnreportedPositionWait"/> ends
+    /// without the reports; null waits without a bound.</param>
+    private async Task WaitForNativeReplayAsync(string symbol, string exchange, string? refusal)
     {
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
         while (!_session.PositionReadyFor(_account, symbol, exchange) || !_session.OrdersReadyFor(_account))
         {
+            if (refusal != null && System.Diagnostics.Stopwatch.GetElapsedTime(started) >= _session.UnreportedPositionWait)
+                throw new TimeoutException(refusal);
             await Task.Delay(100, _cts.Token).ConfigureAwait(false);
         }
         _cts.Token.ThrowIfCancellationRequested();

@@ -127,7 +127,8 @@ internal static partial class SafetyScene
             check(svc.OrderLanes.Pending.Count == 0, "the lane is empty once the gesture returned");
 
             // Measurement only: how long one gesture holds the UI thread on this native account, and on the simulated
-            // account, which stays UI-thread-affine and journals inline. The live strategy runner places its orders
+            // account, which stays UI-thread-affine and journals inline, without drive flushes (its context is per process,
+            // so nothing reads the records after a power cut). The live strategy runner places its orders
             // through OrderActions.Place with its ledger owner on the UI thread (its synchronization context); that call
             // is measured directly on the simulated account, without the runner's own LiveStore writes.
             (double Worst, int UiFlushes) Hold(Func<Task> gesture, int samples, DurabilityOperations? storage = null)
@@ -169,6 +170,8 @@ internal static partial class SafetyScene
                 Console.WriteLine($"  UI-thread hold per order ({delay.TotalSeconds:0.0} s flushes): native call inline (before lanes) {inlineSlow.Worst:0.000}s " +
                     $"({inlineSlow.UiFlushes} UI flushes), simulated gesture {simulatedSlow.Worst:0.000}s " +
                     $"({simulatedSlow.UiFlushes} UI flushes), runner-path place on simulated {runnerSlow.Worst:0.000}s ({runnerSlow.UiFlushes} UI flushes)");
+                check(simulatedSlow.UiFlushes == 0 && runnerSlow.UiFlushes == 0,
+                    $"a simulated order waits for no drive flush on the UI thread (chart {simulatedSlow.UiFlushes}, runner path {runnerSlow.UiFlushes})");
             }
             pump(0.3);
         }

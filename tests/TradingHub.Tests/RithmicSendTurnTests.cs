@@ -459,6 +459,62 @@ public sealed class RithmicSendTurnTests : IDisposable
         Assert.Equal(0m, broker.Position.Volume);
     }
 
+    /// <summary>
+    /// Rithmic never reports the position of a contract the account has not traded. An entry on it is refused after the
+    /// bound instead of being held and sent whenever a report arrives, and it no longer holds the account's later entries.
+    /// </summary>
+    [Fact]
+    public async Task An_entry_on_a_contract_Rithmic_never_reports_is_refused_unsent_and_a_later_entry_is_sent()
+    {
+        using var server = new FakeRithmicServer { MarketPrice = 5000 };
+        using var session = new RithmicTradingSession(Settings(server)) { UnreportedPositionWait = TimeSpan.FromSeconds(1) };
+        using var data = new InstrumentData(Es, new SimulatedFeed());
+        using var broker = _orders.Rithmic(data, session, "ACC1", "ACC1", _ => Task.FromResult(("ESZ6", "CME")));
+        using var unreported = _orders.Rithmic(data, session, "ACC1", "unreported", _ => Task.FromResult(("NQZ6", "CME")));
+        session.Start();
+        await Until(() => broker.OrdersReady && broker.PositionReady);
+        Assert.False(unreported.PositionReady);
+
+        var held = OrderActions.Manual(unreported, OrderTypes.Market, OrderDirections.Buy, 1m);
+        var later = OrderActions.Manual(broker, OrderTypes.Market, OrderDirections.Buy, 1m);
+
+        await Until(() => held.State == OrderStates.Failed, () => unreported.LastError ?? "the entry is still held");
+        Assert.Equal(OrderStatus.Rejected, held.Status);
+        Assert.StartsWith("Not sent: Rithmic has not reported this contract's position", unreported.LastError, StringComparison.Ordinal);
+        await Until(() => later.Status == OrderStatus.Filled && server.Position == 1, () => broker.LastError ?? "later entry not sent");
+        server.ReportContract("NQZ6");
+        await server.PublishPosition();
+        await Until(() => unreported.PositionReady);
+        await session.SendsIdle.WaitAsync(Deadline);
+        Assert.Equal(1, Requests(server, "312")); // the refused entry is not sent once the report arrives
+        Assert.Equal(0, server.PositionOf("NQZ6"));
+    }
+
+    /// <summary>A reducing order is not refused by that bound: it goes out once the position is known.</summary>
+    [Fact]
+    public async Task A_reducing_order_keeps_waiting_for_a_late_position_report_and_is_then_sent()
+    {
+        using var server = new FakeRithmicServer { MarketPrice = 5000, PositionSnapshotRelease = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        server.SeedPosition(true, 2, 5000);
+        using var session = new RithmicTradingSession(Settings(server)) { UnreportedPositionWait = TimeSpan.FromMilliseconds(300) };
+        using var data = new InstrumentData(Es, new SimulatedFeed());
+        using var broker = _orders.Rithmic(data, session, "ACC1", "ACC1", _ => Task.FromResult(("ESZ6", "CME")));
+        session.Start();
+        await Until(() => broker.OrdersReady);
+        Assert.False(broker.PositionReady);
+
+        var reduce = OrderActions.Manual(broker, OrderTypes.Market, OrderDirections.Sell, 1m, reduceOnly: true);
+        var entry = OrderActions.Manual(broker, OrderTypes.Market, OrderDirections.Buy, 1m);
+        await Task.Delay(TimeSpan.FromSeconds(1));
+        Assert.Equal(OrderStates.Active, reduce.State);
+        Assert.Equal(0, Requests(server, "312"));
+
+        server.PositionSnapshotRelease.TrySetResult();
+        await Until(() => reduce.Status == OrderStatus.Filled, () => broker.LastError ?? "the reduction was not sent");
+        await Until(() => entry.State != OrderStates.Active, () => broker.LastError ?? "the entry is unresolved");
+        await session.SendsIdle.WaitAsync(Deadline);
+    }
+
     /// <summary>An entry issued after a close that went ahead of earlier sends is a new request, not refused by it.</summary>
     [Fact]
     public async Task A_buy_registered_after_a_close_went_ahead_is_not_refused()

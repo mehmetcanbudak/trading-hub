@@ -11,6 +11,19 @@ public sealed class AggregateFeedTests
     private static readonly DateTime Start = new(2026, 10, 15, 12, 0, 0, DateTimeKind.Utc);
 
     [Fact]
+    public async Task A_composite_has_a_candle_window_only_when_every_venue_has_one()
+    {
+        using var older = new WindowedConstituent("older", Start.AddDays(-200));
+        using var newer = new WindowedConstituent("newer", Start.AddDays(-50));
+        using var unlimited = new Constituent("binance-futures");
+        using var windowed = new AggregateFeed([newer, older]);
+        using var mixed = new AggregateFeed([newer, unlimited]);
+
+        Assert.Equal(older.Earliest, windowed.EarliestKline(Assert.Single(await windowed.GetInstrumentsAsync(CancellationToken.None)), 60));
+        Assert.Null(mixed.EarliestKline(Assert.Single(await mixed.GetInstrumentsAsync(CancellationToken.None)), 60));
+    }
+
+    [Fact]
     public async Task Failed_constituent_keeps_chronological_venue_provenance_and_recovers_on_the_next_load()
     {
         using var binance = new Constituent("binance-futures", 0.1m);
@@ -690,7 +703,13 @@ public sealed class AggregateFeedTests
         protected override void OnBestBidAskChanged(MarketDataArg quote) => Quotes.Add(quote.Clone());
     }
 
-    private sealed class Constituent : IMarketDataFeed, IKlineHistory
+    private sealed class WindowedConstituent(string id, DateTime earliest) : Constituent(id), IKlineWindow
+    {
+        public DateTime Earliest => earliest;
+        public DateTime? EarliestKline(Instrument instrument, int minutes) => earliest;
+    }
+
+    private class Constituent : IMarketDataFeed, IKlineHistory
     {
         public Constituent(string id, decimal tickSize = 1)
         {

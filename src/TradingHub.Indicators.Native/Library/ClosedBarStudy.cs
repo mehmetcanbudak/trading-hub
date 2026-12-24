@@ -190,7 +190,13 @@ internal static class StudyPalette
     internal static readonly Color Muted = Color.FromArgb(255, 120, 123, 134);
     internal static readonly Color Amber = Color.FromArgb(255, 251, 140, 0);
     internal static readonly Color Rose = Color.FromArgb(255, 251, 113, 133);
-    internal static Color A(Color c, int alpha) => Color.FromArgb(Math.Clamp(alpha, 0, 255), c.R, c.G, c.B);
+    internal static Color A(Color c, int alpha) => FlowFormat.Alpha(c, alpha);
+}
+
+internal static class StudyText
+{
+    /// <summary>Setting description of every display-only visibility filter.</summary>
+    internal const string DisplayOnly = "Display only: hides drawings; never changes detection, strategy series or alerts.";
 }
 
 /// <summary>

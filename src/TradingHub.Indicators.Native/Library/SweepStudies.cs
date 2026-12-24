@@ -40,9 +40,6 @@ internal static class SweepMath
         typeof(WorldSession).GetField(session.ToString())?.GetCustomAttribute<DisplayAttribute>()?.Name ?? session.ToString();
 
     internal static OptionalValueDataSeries Series(string id, string name) => new(id, name) { VisualType = VisualMode.Hide, ShowZeroValue = true };
-
-    /// <summary>Setting description of every display-only visibility filter.</summary>
-    internal const string DisplayOnly = "Display only: hides drawings; never changes detection, strategy series or alerts.";
 }
 
 public enum LiquiditySweepMode
@@ -89,13 +86,13 @@ public class LiquiditySweeps : ClosedBarStudy
     [Display(Name = "Swept area lifetime (bars)", GroupName = "Calculation", Order = 13), Range(1, 5000)]
     public int MaxZoneBars { get => _maxBars; set { _maxBars = Math.Clamp(value, 1, 5000); RecalculateValues(); } }
     // display-only filters: every area, level, label and tint is always recorded (and alertable); IsShown hides them
-    [Display(Name = "Swept areas", GroupName = "Drawing", Order = 20, Description = SweepMath.DisplayOnly)]
+    [Display(Name = "Swept areas", GroupName = "Drawing", Order = 20, Description = StudyText.DisplayOnly)]
     public bool ShowZones { get => _showZones; set { _showZones = value; RedrawChart(); } }
-    [Display(Name = "Liquidity levels", GroupName = "Drawing", Order = 21, Description = SweepMath.DisplayOnly)]
+    [Display(Name = "Liquidity levels", GroupName = "Drawing", Order = 21, Description = StudyText.DisplayOnly)]
     public bool ShowLevels { get => _showLevels; set { _showLevels = value; RedrawChart(); } }
-    [Display(Name = "Labels (wick / retest)", GroupName = "Drawing", Order = 22, Description = SweepMath.DisplayOnly)]
+    [Display(Name = "Labels (wick / retest)", GroupName = "Drawing", Order = 22, Description = StudyText.DisplayOnly)]
     public bool ShowLabels { get => _showLabels; set { _showLabels = value; RedrawChart(); } }
-    [Display(Name = "Background on the sweep bar", GroupName = "Drawing", Order = 23, Description = SweepMath.DisplayOnly)]
+    [Display(Name = "Background on the sweep bar", GroupName = "Drawing", Order = 23, Description = StudyText.DisplayOnly)]
     public bool ShowBackground { get => _showBackground; set { _showBackground = value; RedrawChart(); } }
     [Display(Name = "Bullish", GroupName = "Colors", Order = 30)] public Color BullColor { get; set; } = StudyPalette.Bull;
     [Display(Name = "Bearish", GroupName = "Colors", Order = 31)] public Color BearColor { get; set; } = StudyPalette.Bear;
@@ -252,11 +249,11 @@ public class SessionSweepInverseFvg : ClosedBarStudy
     [Display(Name = "Target (ATR)", GroupName = "Calculation", Order = 16), Range(0.1, 50)]
     public decimal TargetAtr { get => _targetAtr; set { _targetAtr = Math.Clamp(value, 0.1m, 50); RecalculateValues(); } }
     // display-only filters: every range, sweep mark and hypothetical signal drawing is always recorded (and alertable)
-    [Display(Name = "Session box and range levels", GroupName = "Drawing", Order = 20, Description = SweepMath.DisplayOnly)]
+    [Display(Name = "Session box and range levels", GroupName = "Drawing", Order = 20, Description = StudyText.DisplayOnly)]
     public bool ShowSessionBox { get => _showSessionBox; set { _showSessionBox = value; RedrawChart(); } }
-    [Display(Name = "Sweeps", GroupName = "Drawing", Order = 21, Description = SweepMath.DisplayOnly)]
+    [Display(Name = "Sweeps", GroupName = "Drawing", Order = 21, Description = StudyText.DisplayOnly)]
     public bool ShowSweeps { get => _showSweeps; set { _showSweeps = value; RedrawChart(); } }
-    [Display(Name = "Hypothetical signals (trendline, inverse FVG, stop, target)", GroupName = "Drawing", Order = 22, Description = SweepMath.DisplayOnly)]
+    [Display(Name = "Hypothetical signals (trendline, inverse FVG, stop, target)", GroupName = "Drawing", Order = 22, Description = StudyText.DisplayOnly)]
     public bool ShowSignals { get => _showSignals; set { _showSignals = value; RedrawChart(); } }
     [Display(Name = "Session", GroupName = "Colors", Order = 30)] public Color SessionColor { get; set; } = StudyPalette.Neutral;
     [Display(Name = "Bullish", GroupName = "Colors", Order = 31)] public Color BullColor { get; set; } = StudyPalette.Bull;
@@ -507,11 +504,11 @@ public class PriorDayFvg : ClosedBarStudy
     [Display(Name = "Days kept", GroupName = "Levels", Order = 10), Range(1, 60)]
     public int DaysToKeep { get => _days; set { _days = Math.Clamp(value, 1, 60); RecalculateValues(); } }
     // display-only filters: every FVG and midpoint line is always recorded and alertable until filled; IsShown hides them
-    [Display(Name = "Show the FVGs", GroupName = "FVG", Order = 20, Description = SweepMath.DisplayOnly)]
+    [Display(Name = "Show the FVGs", GroupName = "FVG", Order = 20, Description = StudyText.DisplayOnly)]
     public bool ShowFvgs { get => _showFvgs; set { _showFvgs = value; RedrawChart(); } }
-    [Display(Name = "FVGs drawn", GroupName = "FVG", Order = 21, Description = SweepMath.DisplayOnly), Range(1, 50)]
+    [Display(Name = "FVGs drawn", GroupName = "FVG", Order = 21, Description = StudyText.DisplayOnly), Range(1, 50)]
     public int MaxFvgs { get => _maxFvgs; set { _maxFvgs = Math.Clamp(value, 1, 50); RedrawChart(); } }
-    [Display(Name = "Keep filled FVGs", GroupName = "FVG", Order = 22, Description = SweepMath.DisplayOnly)]
+    [Display(Name = "Keep filled FVGs", GroupName = "FVG", Order = 22, Description = StudyText.DisplayOnly)]
     public bool KeepFilled { get => _keepFilled; set { _keepFilled = value; RedrawChart(); } }
     [Display(Name = "Size filter (ATR)", GroupName = "FVG", Order = 23)]
     public bool SizeFilter { get => _sizeFilter; set { _sizeFilter = value; RecalculateValues(); } }
@@ -519,7 +516,7 @@ public class PriorDayFvg : ClosedBarStudy
     public int FvgAtrLength { get => _fvgAtrLength; set { _fvgAtrLength = Math.Clamp(value, 1, 200); RecalculateValues(); } }
     [Display(Name = "Minimum size (ATR)", GroupName = "FVG", Order = 25), Range(0, 10)]
     public decimal FvgAtrMult { get => _fvgAtrMult; set { _fvgAtrMult = Math.Clamp(value, 0, 10); RecalculateValues(); } }
-    [Display(Name = "Midpoint line", GroupName = "FVG", Order = 26, Description = SweepMath.DisplayOnly)]
+    [Display(Name = "Midpoint line", GroupName = "FVG", Order = 26, Description = StudyText.DisplayOnly)]
     public bool ShowMid { get => _showMid; set { _showMid = value; RedrawChart(); } }
     [Display(Name = "Long signals", GroupName = "Signals", Order = 30)]
     public bool Longs { get => _longs; set { _longs = value; RecalculateValues(); } }
@@ -740,10 +737,10 @@ public class EqualHighsLowsFvg : ClosedBarStudy
     public int MaxApart { get => _maxApart; set { _maxApart = Math.Clamp(value, 2, 500); RecalculateValues(); } }
     [Display(Name = "Maximum zone age (bars)", GroupName = "Calculation", Order = 15), Range(1, 1000)]
     public int MaxAge { get => _maxAge; set { _maxAge = Math.Clamp(value, 1, 1000); RecalculateValues(); } }
-    [Display(Name = "Volume in the zone", GroupName = "Drawing", Order = 20, Description = SweepMath.DisplayOnly)]
+    [Display(Name = "Volume in the zone", GroupName = "Drawing", Order = 20, Description = StudyText.DisplayOnly)]
     public bool ShowVolume { get => _showVolume; set { _showVolume = value; RedrawChart(); } }
     // display-only filters: breakout marks and gaps are always recorded (gaps stay alertable until filled or projected out)
-    [Display(Name = "Breakout marks", GroupName = "Breakout", Order = 30, Description = SweepMath.DisplayOnly)]
+    [Display(Name = "Breakout marks", GroupName = "Breakout", Order = 30, Description = StudyText.DisplayOnly)]
     public bool ShowBreakouts { get => _showBreakouts; set { _showBreakouts = value; RedrawChart(); } }
     [Display(Name = "ATR length", GroupName = "Breakout", Order = 31), Range(1, 200)]
     public int AtrLength { get => _atrLength; set { _atrLength = Math.Clamp(value, 1, 200); RecalculateValues(); } }
@@ -751,7 +748,7 @@ public class EqualHighsLowsFvg : ClosedBarStudy
     public decimal BodyAtr { get => _bodyAtr; set { _bodyAtr = Math.Clamp(value, 0, 10); RecalculateValues(); } }
     [Display(Name = "Minimum FVG (ATR)", GroupName = "Breakout", Order = 33), Range(0, 10)]
     public decimal FvgAtr { get => _fvgAtr; set { _fvgAtr = Math.Clamp(value, 0, 10); RecalculateValues(); } }
-    [Display(Name = "Breakout FVG", GroupName = "Breakout", Order = 34, Description = SweepMath.DisplayOnly)]
+    [Display(Name = "Breakout FVG", GroupName = "Breakout", Order = 34, Description = StudyText.DisplayOnly)]
     public bool ShowFvgs { get => _showFvgs; set { _showFvgs = value; RedrawChart(); } }
     [Display(Name = "FVG projection (bars)", GroupName = "Breakout", Order = 35), Range(1, 200)]
     public int FvgProjection { get => _projection; set { _projection = Math.Clamp(value, 1, 200); RecalculateValues(); } }
@@ -902,11 +899,11 @@ public class GapFillBreakouts : ClosedBarStudy
     [Display(Name = "Live gaps at most", GroupName = "Calculation", Order = 13), Range(1, 50)]
     public int MaxGaps { get => _maxGaps; set { _maxGaps = Math.Clamp(value, 1, 50); RecalculateValues(); } }
     // display-only filters: every gap, level and break label is always recorded (and alertable); IsShown hides them
-    [Display(Name = "Gaps", GroupName = "Drawing", Order = 20, Description = SweepMath.DisplayOnly)]
+    [Display(Name = "Gaps", GroupName = "Drawing", Order = 20, Description = StudyText.DisplayOnly)]
     public bool ShowGaps { get => _showGaps; set { _showGaps = value; RedrawChart(); } }
-    [Display(Name = "Levels", GroupName = "Drawing", Order = 21, Description = SweepMath.DisplayOnly)]
+    [Display(Name = "Levels", GroupName = "Drawing", Order = 21, Description = StudyText.DisplayOnly)]
     public bool ShowLevels { get => _showLevels; set { _showLevels = value; RedrawChart(); } }
-    [Display(Name = "Break labels", GroupName = "Drawing", Order = 22, Description = SweepMath.DisplayOnly)]
+    [Display(Name = "Break labels", GroupName = "Drawing", Order = 22, Description = StudyText.DisplayOnly)]
     public bool ShowLabels { get => _showLabels; set { _showLabels = value; RedrawChart(); } }
     [Display(Name = "Bullish", GroupName = "Colors", Order = 30)] public Color BullColor { get; set; } = StudyPalette.Bull;
     [Display(Name = "Bearish", GroupName = "Colors", Order = 31)] public Color BearColor { get; set; } = StudyPalette.Bear;
@@ -1063,20 +1060,20 @@ public class BreakoutTestsRetests : ClosedBarStudy
     [Display(Name = "Zone lifetime (bars)", GroupName = "Calculation", Order = 12), Range(10, 5000)]
     public int MaxBars { get => _maxBars; set { _maxBars = Math.Clamp(value, 10, 5000); RecalculateValues(); } }
     // display-only filters: every zone, test/retest mark and tint is always recorded (and zones alertable); IsShown hides them
-    [Display(Name = "Only the latest test and retest", GroupName = "Calculation", Order = 13, Description = SweepMath.DisplayOnly)]
+    [Display(Name = "Only the latest test and retest", GroupName = "Calculation", Order = 13, Description = StudyText.DisplayOnly)]
     public bool OnlyLast { get => _onlyLast; set { _onlyLast = value; RedrawChart(); } }
     /// <summary>Display only; changing it rebuilds the (identical) scene to re-space the drawn marks.</summary>
-    [Display(Name = "Minimum bars between marks", GroupName = "Calculation", Order = 14, Description = SweepMath.DisplayOnly), Range(0, 100)]
+    [Display(Name = "Minimum bars between marks", GroupName = "Calculation", Order = 14, Description = StudyText.DisplayOnly), Range(0, 100)]
     public int MinBars { get => _minBars; set { _minBars = Math.Clamp(value, 0, 100); RecalculateValues(); } }
     [Display(Name = "Bars to the left", GroupName = "Calculation", Order = 15), Range(1, 100)]
     public int Left { get => _left; set { _left = Math.Clamp(value, 1, 100); RecalculateValues(); } }
     [Display(Name = "Bars to the right", GroupName = "Calculation", Order = 16), Range(1, 50)]
     public int Right { get => _right; set { _right = Math.Clamp(value, 1, 50); RecalculateValues(); } }
-    [Display(Name = "Zones", GroupName = "Drawing", Order = 20, Description = SweepMath.DisplayOnly)]
+    [Display(Name = "Zones", GroupName = "Drawing", Order = 20, Description = StudyText.DisplayOnly)]
     public bool ShowZones { get => _showZones; set { _showZones = value; RedrawChart(); } }
-    [Display(Name = "Test and retest marks", GroupName = "Drawing", Order = 21, Description = SweepMath.DisplayOnly)]
+    [Display(Name = "Test and retest marks", GroupName = "Drawing", Order = 21, Description = StudyText.DisplayOnly)]
     public bool ShowGlyphs { get => _showGlyphs; set { _showGlyphs = value; RedrawChart(); } }
-    [Display(Name = "Background on the breakout", GroupName = "Drawing", Order = 22, Description = SweepMath.DisplayOnly)]
+    [Display(Name = "Background on the breakout", GroupName = "Drawing", Order = 22, Description = StudyText.DisplayOnly)]
     public bool ShowBreakoutBackground { get => _showBackground; set { _showBackground = value; RedrawChart(); } }
     [Display(Name = "Bullish", GroupName = "Colors", Order = 30)] public Color BullColor { get; set; } = StudyPalette.Bull;
     [Display(Name = "Bearish", GroupName = "Colors", Order = 31)] public Color BearColor { get; set; } = StudyPalette.Bear;

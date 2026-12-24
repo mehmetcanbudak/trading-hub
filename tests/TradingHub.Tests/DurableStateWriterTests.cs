@@ -36,6 +36,30 @@ public sealed class DurableStateWriterTests : IDisposable
         Assert.Equal(new[] { target }, Directory.GetFiles(_root));
     }
 
+    /// <summary>Simulated accounts journal on the UI thread, and no later process reads a per-process simulator context:
+    /// its orders are recorded without a drive flush. Every other account's records keep theirs.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Only_a_process_simulator_context_records_orders_without_drive_flushes(bool simulator)
+    {
+        var context = simulator ? OrderContext.ProcessSimulation("SIM-1", _root)
+            : new OrderContext(new AccountContextDescriptor("native", "Binance", "spot", "testnet", "local", "generation"), _root);
+        var recorder = new DurabilityRecorder();
+        PreparedOrderIntent intent;
+        using (recorder.Install())
+        {
+            intent = context.Prepare(context.ManualOwner, new("ES", OrderDirections.Buy, OrderTypes.Limit, 1, 5000));
+            Assert.Null(context.StartDispatch(intent, "ES"));
+        }
+
+        Assert.Contains(recorder.Steps, step => step.StartsWith("rename:", StringComparison.Ordinal));
+        if (simulator) Assert.All(recorder.Steps, step => Assert.StartsWith("rename:", step, StringComparison.Ordinal));
+        else recorder.AssertEveryTemporaryRenameIsDurable();
+        Assert.NotNull(new OrderOwnershipJournal(_root, context.Descriptor).ReadIntent(intent.Id));
+        GC.KeepAlive(context);
+    }
+
     [Theory]
     [InlineData("flush:")]
     [InlineData("rename:")]

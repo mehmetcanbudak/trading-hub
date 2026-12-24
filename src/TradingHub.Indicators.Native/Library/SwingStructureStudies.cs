@@ -154,7 +154,6 @@ public sealed class SwingStructureEngine
 
 internal static class SwingStudyText
 {
-    internal const string DisplayOnly = "Display only: hides drawings; never changes detection, strategy series or alerts.";
     internal static string Trend(int trend) => trend > 0 ? "Bullish" : trend < 0 ? "Bearish" : "—";
     internal static Color TrendColor(int trend, Color bull, Color bear) => trend > 0 ? bull : trend < 0 ? bear : default;
     internal static string Kind(StructureBreak br) => br.Choch ? "CHoCH" : "BOS";
@@ -204,15 +203,15 @@ public class StructureShiftSweeps : ClosedBarStudy
     public int Length { get => _length; set { _length = Math.Clamp(value, 1, 100); RecalculateValues(); } }
     [Display(Name = "Ignore breaks with a rejecting wick", GroupName = "Calculation", Order = 11)]
     public bool WickFilter { get => _wick; set { _wick = value; RecalculateValues(); } }
-    [Display(Name = "BOS", GroupName = "Drawing", Order = 20, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "BOS", GroupName = "Drawing", Order = 20, Description = StudyText.DisplayOnly)]
     public bool ShowBos { get => _bos; set { _bos = value; RedrawChart(); } }
-    [Display(Name = "CHoCH", GroupName = "Drawing", Order = 21, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "CHoCH", GroupName = "Drawing", Order = 21, Description = StudyText.DisplayOnly)]
     public bool ShowChoch { get => _choch; set { _choch = value; RedrawChart(); } }
-    [Display(Name = "Sweeps", GroupName = "Drawing", Order = 22, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Sweeps", GroupName = "Drawing", Order = 22, Description = StudyText.DisplayOnly)]
     public bool ShowSweeps { get => _sweeps; set { _sweeps = value; RedrawChart(); } }
-    [Display(Name = "Protected level", GroupName = "Drawing", Order = 23, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Protected level", GroupName = "Drawing", Order = 23, Description = StudyText.DisplayOnly)]
     public bool ShowProtected { get => _protected; set { _protected = value; RedrawChart(); } }
-    [Display(Name = "Hide BOS before the first CHoCH", GroupName = "Drawing", Order = 24, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Hide BOS before the first CHoCH", GroupName = "Drawing", Order = 24, Description = StudyText.DisplayOnly)]
     public bool HideBosBeforeFirstChoch { get => _hideEarlyBos; set { _hideEarlyBos = value; RedrawChart(); } }
     [Display(Name = "Bullish", GroupName = "Colors", Order = 30)] public Color BullColor { get; set; } = StudyPalette.Bull;
     [Display(Name = "Bearish", GroupName = "Colors", Order = 31)] public Color BearColor { get; set; } = StudyPalette.Bear;
@@ -328,25 +327,25 @@ public class AnchoredMarketStructure : ClosedBarStudy
     public int ValidationAtrLength { get => _atrLength; set { _atrLength = Math.Clamp(value, 1, 200); RecalculateValues(); } }
     [Display(Name = "Validation band (ATR)", GroupName = "Calculation", Order = 12), Range(0.1, 10)]
     public decimal ValidationBand { get => _band; set { _band = Math.Clamp(value, 0.1m, 10); RecalculateValues(); } }
-    [Display(Name = "Short-term swings", GroupName = "Short term", Order = 20, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Short-term swings", GroupName = "Short term", Order = 20, Description = StudyText.DisplayOnly)]
     public bool ShortSwings { get => _swingsOn[0]; set { _swingsOn[0] = value; RedrawChart(); } }
-    [Display(Name = "Short-term structure", GroupName = "Short term", Order = 21, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Short-term structure", GroupName = "Short term", Order = 21, Description = StudyText.DisplayOnly)]
     public bool ShortStructure { get => _structureOn[0]; set { _structureOn[0] = value; RedrawChart(); } }
-    [Display(Name = "Intermediate swings", GroupName = "Intermediate term", Order = 30, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Intermediate swings", GroupName = "Intermediate term", Order = 30, Description = StudyText.DisplayOnly)]
     public bool IntermediateSwings { get => _swingsOn[1]; set { _swingsOn[1] = value; RedrawChart(); } }
-    [Display(Name = "Intermediate structure", GroupName = "Intermediate term", Order = 31, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Intermediate structure", GroupName = "Intermediate term", Order = 31, Description = StudyText.DisplayOnly)]
     public bool IntermediateStructure { get => _structureOn[1]; set { _structureOn[1] = value; RedrawChart(); } }
-    [Display(Name = "Long-term swings", GroupName = "Long term", Order = 40, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Long-term swings", GroupName = "Long term", Order = 40, Description = StudyText.DisplayOnly)]
     public bool LongSwings { get => _swingsOn[2]; set { _swingsOn[2] = value; RedrawChart(); } }
-    [Display(Name = "Long-term structure", GroupName = "Long term", Order = 41, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Long-term structure", GroupName = "Long term", Order = 41, Description = StudyText.DisplayOnly)]
     public bool LongStructure { get => _structureOn[2]; set { _structureOn[2] = value; RedrawChart(); } }
-    [Display(Name = "Validate breaks", GroupName = "Drawing", Order = 50, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Validate breaks", GroupName = "Drawing", Order = 50, Description = StudyText.DisplayOnly)]
     public bool ValidateBreaks { get => _validate; set { _validate = value; RedrawChart(); } }
-    [Display(Name = "Labels", GroupName = "Drawing", Order = 51, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Labels", GroupName = "Drawing", Order = 51, Description = StudyText.DisplayOnly)]
     public bool ShowBreakLabels { get => _labels; set { _labels = value; RedrawChart(); } }
-    [Display(Name = "Structure boxes", GroupName = "Drawing", Order = 52, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Structure boxes", GroupName = "Drawing", Order = 52, Description = StudyText.DisplayOnly)]
     public bool StructureBoxes { get => _boxes; set { _boxes = value; RedrawChart(); } }
-    [Display(Name = "Tint the break bar", GroupName = "Drawing", Order = 53, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Tint the break bar", GroupName = "Drawing", Order = 53, Description = StudyText.DisplayOnly)]
     public bool BreakTint { get => _background; set { _background = value; RedrawChart(); } }
     [Display(Name = "Bullish", GroupName = "Colors", Order = 60)] public Color BullColor { get; set; } = Color.FromArgb(255, 0, 176, 79);
     [Display(Name = "Bearish", GroupName = "Colors", Order = 61)] public Color BearColor { get; set; } = Color.FromArgb(255, 156, 27, 65);
@@ -618,12 +617,12 @@ public class StructureScatterPanel : ClosedBarStudy
     public int PivotLength { get => _length; set { _length = Math.Clamp(value, 1, 100); RecalculateValues(); } }
     [Display(Name = "Retained legs (percentile sample)", GroupName = "Calculation", Order = 11), Range(10, 1000)]
     public int SampleSize { get => _sample; set { _sample = Math.Clamp(value, 10, 1000); RecalculateValues(); } }
-    [Display(Name = "Paint bars by percentile", GroupName = "Drawing", Order = 20, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Paint bars by percentile", GroupName = "Drawing", Order = 20, Description = StudyText.DisplayOnly)]
     public bool Heatmap { get => _paint.Visible; set { _paint.Visible = value; RedrawChart(); } }
     [Display(Name = "Percentile of", GroupName = "Drawing", Order = 21)]
     public HeatMode Mode { get => _mode; set { _mode = value; RecalculateValues(); } }
     [Display(Name = "Scatter panel", GroupName = "Drawing", Order = 22)] public bool ShowScatter { get; set; } = true;
-    [Display(Name = "Structure breaks", GroupName = "Drawing", Order = 23, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Structure breaks", GroupName = "Drawing", Order = 23, Description = StudyText.DisplayOnly)]
     public bool ShowStructure { get => _structure; set { _structure = value; RedrawChart(); } }
     [Display(Name = "Bullish", GroupName = "Colors", Order = 30)] public Color BullColor { get; set; } = StudyPalette.Bull;
     [Display(Name = "Bearish", GroupName = "Colors", Order = 31)] public Color BearColor { get; set; } = StudyPalette.Bear;
@@ -783,19 +782,19 @@ public class StructureTrendPanel : ClosedBarStudy
 
     public StructureTrendPanel() { DataSeries[0] = _trend; DataSeries.Add(_signal); DataSeries.Add(_sweep); DataSeries.Add(_alignment); DataSeries.Add(_paint); }
 
-    [Display(Name = "Structure", GroupName = "Structure", Order = 10, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Structure", GroupName = "Structure", Order = 10, Description = StudyText.DisplayOnly)]
     public bool ShowStructure { get => _structure; set { _structure = value; RedrawChart(); } }
     [Display(Name = "Structure period", GroupName = "Structure", Order = 11)]
     public StudyTimeFrame StructureFrame { get => _structureFrame; set { _structureFrame = value; RecalculateValues(); } }
     [Display(Name = "Swing length", GroupName = "Structure", Order = 12), Range(1, 50)]
     public int SwingLength { get => _length; set { _length = Math.Clamp(value, 1, 50); RecalculateValues(); } }
-    [Display(Name = "Paint bars by trend", GroupName = "Structure", Order = 13, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Paint bars by trend", GroupName = "Structure", Order = 13, Description = StudyText.DisplayOnly)]
     public bool ColorCandles { get => _paint.Visible; set { _paint.Visible = value; RedrawChart(); } }
-    [Display(Name = "Liquidity sweeps", GroupName = "Liquidity", Order = 20, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Liquidity sweeps", GroupName = "Liquidity", Order = 20, Description = StudyText.DisplayOnly)]
     public bool ShowLiquidity { get => _liquidity; set { _liquidity = value; RedrawChart(); } }
     [Display(Name = "Liquidity period", GroupName = "Liquidity", Order = 21)]
     public StudyTimeFrame LiquidityFrame { get => _liquidityFrame; set { _liquidityFrame = value; RecalculateValues(); } }
-    [Display(Name = "Fair value gaps", GroupName = "FVG", Order = 30, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Fair value gaps", GroupName = "FVG", Order = 30, Description = StudyText.DisplayOnly)]
     public bool ShowFvg { get => _fvg; set { _fvg = value; RedrawChart(); } }
     [Display(Name = "Maximum active FVG", GroupName = "FVG", Order = 31), Range(1, 30)]
     public int FvgLimit { get => _fvgLimit; set { _fvgLimit = Math.Clamp(value, 1, 30); RecalculateValues(); } }
@@ -966,15 +965,15 @@ public class WaveExtensions : ClosedBarStudy
     public bool RequireSubwaves { get => _requireSub; set { _requireSub = value; RecalculateValues(); } }
     [Display(Name = "Equality tolerance (%)", GroupName = "Calculation", Order = 14), Range(1, 50)]
     public decimal EqualityTolerance { get => _tolerance; set { _tolerance = Math.Clamp(value, 1, 50); RecalculateValues(); } }
-    [Display(Name = "Wave-5 targets", GroupName = "Drawing", Order = 20, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Wave-5 targets", GroupName = "Drawing", Order = 20, Description = StudyText.DisplayOnly)]
     public bool ShowTargets { get => _targetsOn; set { _targetsOn = value; RedrawChart(); } }
-    [Display(Name = "Extended wave-5 watch", GroupName = "Drawing", Order = 21, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Extended wave-5 watch", GroupName = "Drawing", Order = 21, Description = StudyText.DisplayOnly)]
     public bool ShowWatch { get => _watch; set { _watch = value; RedrawChart(); } }
-    [Display(Name = "Retracement zone", GroupName = "Drawing", Order = 22, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Retracement zone", GroupName = "Drawing", Order = 22, Description = StudyText.DisplayOnly)]
     public bool ShowZone { get => _zone; set { _zone = value; RedrawChart(); } }
-    [Display(Name = "Wave labels", GroupName = "Drawing", Order = 23, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Wave labels", GroupName = "Drawing", Order = 23, Description = StudyText.DisplayOnly)]
     public bool ShowLabels { get => _labels; set { _labels = value; RedrawChart(); } }
-    [Display(Name = "Wave path", GroupName = "Drawing", Order = 24, Description = SwingStudyText.DisplayOnly)]
+    [Display(Name = "Wave path", GroupName = "Drawing", Order = 24, Description = StudyText.DisplayOnly)]
     public bool ShowPath { get => _pathOn; set { _pathOn = value; RedrawChart(); } }
     [Display(Name = "Bullish", GroupName = "Colors", Order = 30)] public Color BullColor { get; set; } = Color.FromArgb(255, 0, 176, 79);
     [Display(Name = "Bearish", GroupName = "Colors", Order = 31)] public Color BearColor { get; set; } = Color.FromArgb(255, 156, 27, 65);

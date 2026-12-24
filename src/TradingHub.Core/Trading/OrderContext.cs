@@ -1279,6 +1279,10 @@ internal sealed partial class OrderOwnershipJournal
     // A per-process simulator context's liveness: held for the journal's lifetime and released by the OS when the
     // process ends. Shared holders coexist; only RemoveEndedSimulations requests it exclusively.
     private readonly FileStream? _processOwner;
+    // Whether records are flushed to the drive. A per-process simulator context's records are not: its portfolio lives in
+    // memory and no later process reads them, so a flush would protect nothing while holding the UI thread that simulated
+    // accounts run on. Its descriptor is still flushed (in the constructor): cleanup of ended simulators reads it.
+    private readonly bool _synchronize = true;
     private sealed record Envelope<T>(int Version, T Value, string Digest);
     private sealed record NativeBinding(NativeOrderIdentity Native, string[] Intents);
 
@@ -1295,9 +1299,10 @@ internal sealed partial class OrderOwnershipJournal
         _verifiedNativeAccount = Read<string>(Path.Combine(_root, "native-account.json")) ?? existing?.VerifiedNativeAccount;
         if (descriptor.VerifiedNativeAccount != null) VerifyNativeAccountLeased(descriptor.VerifiedNativeAccount);
         if (existing == null) Write(path, descriptor);
-        if (IsProcessSimulation(descriptor))
-            _processOwner = new FileStream(Path.Combine(_root, ProcessOwnerFile), FileMode.OpenOrCreate, FileAccess.Read,
-                FileShare.ReadWrite | FileShare.Delete);
+        if (!IsProcessSimulation(descriptor)) return;
+        _processOwner = new FileStream(Path.Combine(_root, ProcessOwnerFile), FileMode.OpenOrCreate, FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete);
+        _synchronize = false;
     }
 
     /// <summary>The shape of <see cref="OrderContext.EphemeralSimulation"/>: a simulated, in-memory portfolio's context.</summary>
@@ -1661,7 +1666,8 @@ internal sealed partial class OrderOwnershipJournal
     public void Acknowledge(ExecutionReceipt receipt)
     {
         using var lease = Acquire();
-        DurableFile.Delete(ReceiptPath(receipt.Id));
+        if (_synchronize) DurableFile.Delete(ReceiptPath(receipt.Id));
+        else File.Delete(ReceiptPath(receipt.Id));
     }
     public ExecutionProjectionCheckpoint? Projected(ExecutionIdentity identity)
     {
@@ -1738,11 +1744,13 @@ internal sealed partial class OrderOwnershipJournal
             throw new IOException("Ownership record checksum or version mismatch.");
         return envelope.Value;
     }
-    private static void Write<T>(string path, T value)
+    private void Write<T>(string path, T value)
     {
-        DurableFile.EnsureDirectory(Path.GetDirectoryName(path)!);
+        string directory = Path.GetDirectoryName(path)!;
+        if (_synchronize) DurableFile.EnsureDirectory(directory);
+        else Directory.CreateDirectory(directory);
         DurableFile.ReplaceAtomically(path, file =>
-            JsonSerializer.Serialize(file, new Envelope<T>(1, value, OrderContext.Hash(JsonSerializer.Serialize(value)))));
+            JsonSerializer.Serialize(file, new Envelope<T>(1, value, OrderContext.Hash(JsonSerializer.Serialize(value)))), _synchronize);
     }
 }
 

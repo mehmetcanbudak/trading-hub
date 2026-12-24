@@ -130,6 +130,12 @@ public sealed partial class RithmicTradingSession : IDisposable
     /// before it is sent anyway; tests shorten it.</summary>
     internal TimeSpan SendTurnWait { get; set; } = NativeSendTurns.ReducingWait;
 
+    /// <summary>How long a new-exposure order or amendment waits for Rithmic to report its contract's position and the
+    /// account's orders before it is refused unsent (tests shorten it). It holds the account's send turn meanwhile, so
+    /// without a bound a contract Rithmic never reports would hold every later entry, and the order could be sent long
+    /// after it was meant. Reducing and protective requests keep waiting: they must go out once the position is known.</summary>
+    internal TimeSpan UnreportedPositionWait { get; set; } = TimeSpan.FromSeconds(30);
+
     /// <summary>
     /// The send turns of one account, shared by every broker (instrument) and the bounded close: each order, change,
     /// cancel or close request takes its turn where it is issued and is sent only after earlier requests of that account
