@@ -31,7 +31,7 @@ Decided and closed: D1–D6 and D10 (2026-11-19), D4's bound fixed in #30. Close
    - Library studies read the chart's candles instead of a private copy.
    - Simulated orders no longer wait for the drive; a power cut may lose the ownership records of the running simulator session, which nothing reads later. The simulated fill history is still flushed.
    - A Rithmic entry is refused after 30 s when Rithmic does not report the contract's position.
-3. **P1 — CPU and memory.** After the 2026-12-18 install the app settled at 31–37 % of one core and ~365 MB in its first 3 minutes with the restored workspace. Earlier it was observed at about one busy core and ~7 GB with a live footprint chart on 757,020 bars. Compare the two with that chart open.
+3. **P1 — CPU and memory.** With the restored workspace the app settled at 31–37 % of one core and ~365 MB in its first 3 minutes after the 2026-12-18 install, and at 19 % and ~325 MB after the 2026-12-25 install. Earlier it was observed at about one busy core and ~7 GB with a live footprint chart on 757,020 bars. Compare the two with that chart open.
 
 ## 3. C# app: engineering follow-ups
 
