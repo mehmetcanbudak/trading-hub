@@ -52,7 +52,7 @@ internal static class Opt
     public static readonly Color Blue = Color.FromArgb(255, 86, 160, 255);
     public static readonly Color Violet = Color.FromArgb(255, 165, 120, 255);
 
-    public static Color A(Color c, int alpha) => Color.FromArgb(Math.Clamp(alpha, 0, 255), c.R, c.G, c.B);
+    public static Color A(Color c, int alpha) => FlowFormat.Alpha(c, alpha);
 
     /// <summary>USD with a K/M/B suffix ($1.2M); "—" when unknown.</summary>
     public static string Usd(double v)

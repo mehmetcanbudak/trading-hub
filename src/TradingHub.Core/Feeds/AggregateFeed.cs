@@ -51,7 +51,7 @@ public sealed record AggregateCoverage(string Symbol, AggregateOperation Operati
 /// when <see cref="AggregateBookMode.Consolidated"/>, the sum of available venue books; neither is executable.
 /// No instrument or price published by this feed is an executable quote.
 /// </summary>
-public sealed class AggregateFeed : IMarketDataFeed, IKlineHistory, IBarHistoryFeed, ITickerStatsProvider, IDataScopeFeed
+public sealed class AggregateFeed : IMarketDataFeed, IKlineHistory, IKlineWindow, IBarHistoryFeed, ITickerStatsProvider, IDataScopeFeed
 {
     public const string FeedId = "agregado";
     private const int OutputBatchSize = 8192;
@@ -430,6 +430,22 @@ public sealed class AggregateFeed : IMarketDataFeed, IKlineHistory, IBarHistoryF
             Quality = provenance.Quality | (partial ? DataQuality.Partial : DataQuality.None),
         };
         return new Trade(trade.Id, trade.Time, trade.Price, trade.Volume, trade.Side, provenance);
+    }
+
+    /// <summary>The composite has candles as far back as any of its venues does, so it has a window only when every candle
+    /// venue of the instrument has one: the earliest of them. Null before the instrument was listed.</summary>
+    public DateTime? EarliestKline(Instrument instrument, int minutes)
+    {
+        Part?[]? parts;
+        lock (_gate) if (!_parts.TryGetValue(instrument.Symbol, out parts)) return null;
+        DateTime? earliest = null;
+        foreach (var part in parts)
+        {
+            if (part is not { Feed: IKlineHistory }) continue;
+            if ((part.Feed as IKlineWindow)?.EarliestKline(part.Instrument, minutes) is not { } start) return null;
+            if (earliest == null || start < earliest) earliest = start;
+        }
+        return earliest;
     }
 
     public async Task LoadKlinesAsync(Instrument instrument, DateTime fromUtc, DateTime toUtc, int minutes, decimal endPrice,

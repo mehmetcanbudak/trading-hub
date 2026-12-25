@@ -134,32 +134,32 @@ public class PivotPointLadders : ClosedBarStudy
     [Display(Name = "Periods drawn back", GroupName = "Calculation", Order = 13), Range(1, 60)]
     public int PeriodsBack { get => _back; set { _back = Math.Clamp(value, 1, 60); RecalculateValues(); } }
     /// <summary>Display only: tiers above this are hidden on the chart; every tier is still computed and alertable.</summary>
-    [Display(Name = "Highest level shown (R/S 1–5)", GroupName = "Levels", Order = 20, Description = DisplayOnly), Range(1, 5)]
+    [Display(Name = "Highest level shown (R/S 1–5)", GroupName = "Levels", Order = 20, Description = StudyText.DisplayOnly), Range(1, 5)]
     public int MaxTier { get => _tiers; set { _tiers = Math.Clamp(value, 1, 5); RedrawChart(); } }
-    [Display(Name = "Level names", GroupName = "Labels", Order = 21, Description = DisplayOnly)]
+    [Display(Name = "Level names", GroupName = "Labels", Order = 21, Description = StudyText.DisplayOnly)]
     public bool ShowLabels { get => _labels; set { _labels = value; RedrawChart(); } }
-    [Display(Name = "Prices", GroupName = "Labels", Order = 23, Description = DisplayOnly)]
+    [Display(Name = "Prices", GroupName = "Labels", Order = 23, Description = StudyText.DisplayOnly)]
     public bool ShowPrices { get => _prices; set { _prices = value; RedrawChart(); } }
     /// <summary>Display only. Default right (the existing look); the reference default was left.</summary>
-    [Display(Name = "Labels on the right", GroupName = "Labels", Order = 24, Description = DisplayOnly)]
+    [Display(Name = "Labels on the right", GroupName = "Labels", Order = 24, Description = StudyText.DisplayOnly)]
     public bool LabelsRight { get => _labelsRight; set { _labelsRight = value; RedrawChart(); } }
     /// <summary>Display only: stroke width of R/S levels; the pivot is drawn one pixel wider.</summary>
-    [Display(Name = "Width", GroupName = "Labels", Order = 25, Description = DisplayOnly), Range(1, 10)]
+    [Display(Name = "Width", GroupName = "Labels", Order = 25, Description = StudyText.DisplayOnly), Range(1, 10)]
     public int Width { get => _width; set { _width = Math.Clamp(value, 1, 10); RedrawChart(); } }
     /// <summary>Display only: the crossing marks are always recorded and the signal is always written.</summary>
-    [Display(Name = "Mark pivot and R2/S2 crossings", GroupName = "Levels", Order = 22, Description = DisplayOnly)]
+    [Display(Name = "Mark pivot and R2/S2 crossings", GroupName = "Levels", Order = 22, Description = StudyText.DisplayOnly)]
     public bool ShowCrosses { get => _crosses; set { _crosses = value; RedrawChart(); } }
-    [Display(Name = "P", GroupName = "Levels", Order = 23, Description = DisplayOnly)]
+    [Display(Name = "P", GroupName = "Levels", Order = 23, Description = StudyText.DisplayOnly)]
     public bool ShowP { get => _shownTiers[0]; set => ShowTier(0, value); }
-    [Display(Name = "R1 / S1", GroupName = "Levels", Order = 24, Description = DisplayOnly)]
+    [Display(Name = "R1 / S1", GroupName = "Levels", Order = 24, Description = StudyText.DisplayOnly)]
     public bool Tier1 { get => _shownTiers[1]; set => ShowTier(1, value); }
-    [Display(Name = "R2 / S2", GroupName = "Levels", Order = 25, Description = DisplayOnly)]
+    [Display(Name = "R2 / S2", GroupName = "Levels", Order = 25, Description = StudyText.DisplayOnly)]
     public bool Tier2 { get => _shownTiers[2]; set => ShowTier(2, value); }
-    [Display(Name = "R3 / S3", GroupName = "Levels", Order = 26, Description = DisplayOnly)]
+    [Display(Name = "R3 / S3", GroupName = "Levels", Order = 26, Description = StudyText.DisplayOnly)]
     public bool Tier3 { get => _shownTiers[3]; set => ShowTier(3, value); }
-    [Display(Name = "R4 / S4", GroupName = "Levels", Order = 27, Description = DisplayOnly)]
+    [Display(Name = "R4 / S4", GroupName = "Levels", Order = 27, Description = StudyText.DisplayOnly)]
     public bool Tier4 { get => _shownTiers[4]; set => ShowTier(4, value); }
-    [Display(Name = "R5 / S5", GroupName = "Levels", Order = 28, Description = DisplayOnly)]
+    [Display(Name = "R5 / S5", GroupName = "Levels", Order = 28, Description = StudyText.DisplayOnly)]
     public bool Tier5 { get => _shownTiers[5]; set => ShowTier(5, value); }
     [Display(Name = "Pivot", GroupName = "Colors", Order = 30)] public Color PivotColor { get; set; } = StudyPalette.Amber;
     [Display(Name = "Resistances", GroupName = "Colors", Order = 31)] public Color ResistanceColor { get; set; } = StudyPalette.Bear;
@@ -168,8 +168,6 @@ public class PivotPointLadders : ClosedBarStudy
     [Browsable(false)] public override string Status => "Levels of a completed period appear at the first close of the next period; the first loaded period is skipped";
     /// <summary>The live levels of the current period.</summary>
     [Browsable(false)] public IReadOnlyList<StudyLine> CurrentLevels => _current;
-
-    private const string DisplayOnly = "Display only: hides drawings; never changes detection, strategy series or alerts.";
 
     private void ShowTier(int tier, bool shown) { _shownTiers[tier] = shown; RedrawChart(); }
 
@@ -378,13 +376,13 @@ public class LineBreak : ClosedBarStudy
     [Display(Name = "Extended run (lines)", GroupName = "Calculation", Order = 12), Range(2, 50)]
     public int ExtendedRun { get => _extended; set { _extended = Math.Clamp(value, 2, 50); RecalculateValues(); } }
     // display only: bodies, marks, labels and trigger levels are always recorded (the current triggers stay alertable)
-    [Display(Name = "Line bodies", GroupName = "Drawing", Order = 20, Description = DisplayOnly)]
+    [Display(Name = "Line bodies", GroupName = "Drawing", Order = 20, Description = StudyText.DisplayOnly)]
     public bool ShowLines { get => _showLines; set { _showLines = value; RedrawChart(); } }
-    [Display(Name = "Reversal and extended-run marks", GroupName = "Drawing", Order = 21, Description = DisplayOnly)]
+    [Display(Name = "Reversal and extended-run marks", GroupName = "Drawing", Order = 21, Description = StudyText.DisplayOnly)]
     public bool ShowMarkers { get => _markers; set { _markers = value; RedrawChart(); } }
-    [Display(Name = "Reversal labels", GroupName = "Drawing", Order = 22, Description = DisplayOnly)]
+    [Display(Name = "Reversal labels", GroupName = "Drawing", Order = 22, Description = StudyText.DisplayOnly)]
     public bool ShowReversalLabels { get => _reversalLabels; set { _reversalLabels = value; RedrawChart(); } }
-    [Display(Name = "Continue and reverse triggers", GroupName = "Drawing", Order = 23, Description = DisplayOnly)]
+    [Display(Name = "Continue and reverse triggers", GroupName = "Drawing", Order = 23, Description = StudyText.DisplayOnly)]
     public bool ShowTriggers { get => _triggers; set { _triggers = value; RedrawChart(); } }
     [Display(Name = "Color price bars by trend", GroupName = "Drawing", Order = 24)]
     public bool PaintBars { get => _paintBars; set { _paintBars = value; RecalculateValues(); } }
@@ -398,8 +396,6 @@ public class LineBreak : ClosedBarStudy
     [Browsable(false)] public override string Status => "Closed bars only; a higher-frame close is known at the first chart bar of the next block";
     /// <summary>The most recent lines (at least the last <see cref="LineCount"/> and <see cref="ChartLines"/>).</summary>
     [Browsable(false)] public IReadOnlyList<LineBreakLine> RecentLines => _lines;
-
-    private const string DisplayOnly = "Display only: hides drawings; never changes detection, strategy series or alerts.";
 
     public override bool IsShown(StudyBox box) => ShowLines;
     public override bool IsShown(StudyLine line) => ShowTriggers;

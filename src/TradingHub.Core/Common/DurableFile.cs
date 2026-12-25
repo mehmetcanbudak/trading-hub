@@ -45,19 +45,21 @@ public static class DurableFile
     }
 
     /// <summary>Atomically and durably replaces <paramref name="path"/> with the bytes <paramref name="write"/> produces.</summary>
-    public static void ReplaceAtomically(string path, Action<Stream> write)
+    /// <param name="synchronize">False only for state that no later process reads: the replacement stays atomic for this
+    /// process and survives its crash, but requests no drive flush, so a power cut may lose or truncate it.</param>
+    public static void ReplaceAtomically(string path, Action<Stream> write, bool synchronize = true)
     {
         var operations = Operations;
         string target = Path.GetFullPath(path);
         string directory = Path.GetDirectoryName(target)!;
-        ConfirmDirectory(directory, create: false);
+        if (synchronize) ConfirmDirectory(directory, create: false);
         string temporary = TemporaryFor(target);
         try
         {
             using (var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 write(file);
-                operations.Flush(file);
+                if (synchronize) operations.Flush(file);
             }
             operations.Rename(temporary, target, overwrite: true);
         }
@@ -66,7 +68,7 @@ public static class DurableFile
             DiscardTemporary(temporary);
             throw;
         }
-        operations.SyncDirectory(directory);
+        if (synchronize) operations.SyncDirectory(directory);
     }
 
     /// <summary>Atomically and durably replaces <paramref name="path"/> with UTF-8 text (no byte-order mark).</summary>
