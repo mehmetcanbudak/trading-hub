@@ -1,7 +1,7 @@
 # Trading Hub — English localization validation
 
 **Reviewed:** 2026-12-25
-**Canonical branch:** `memoshi` with the review fixes ([PR #30](https://github.com/mehmetcanbudak/trading-hub/pull/30), `5043d93`) and [the remaining-work round](#remaining-work-round--2026-12-18) (PR #31), each green on all three platforms; **last receipt-backed C# source, signed Mac package and accepted personal installation:** `52cf2b3` ([PR #17](https://github.com/mehmetcanbudak/trading-hub/pull/17), the deep review of the past week; [run 44409663151](https://github.com/mehmetcanbudak/trading-hub/actions/runs/44409663151) green on macOS, Windows x64 and Windows ARM64 on the identical tree `bf8b4ff`; install receipt below). Earlier receipts below remain dated historical evidence; later documentation-only commits are not represented as rebuilt runtimes.
+**Canonical branch:** `memoshi` at `367c354`: the review fixes ([PR #30](https://github.com/mehmetcanbudak/trading-hub/pull/30), `5043d93`), [the remaining-work round](#remaining-work-round--2026-12-18) (PR #31) and [the second round](#second-remaining-work-round--2026-12-25) ([PR #33](https://github.com/mehmetcanbudak/trading-hub/pull/33), green on all three platforms and installed on this Mac 2026-12-25); **last receipt-backed C# source, signed Mac package and accepted personal installation:** `52cf2b3` ([PR #17](https://github.com/mehmetcanbudak/trading-hub/pull/17), the deep review of the past week; [run 44409663151](https://github.com/mehmetcanbudak/trading-hub/actions/runs/44409663151) green on macOS, Windows x64 and Windows ARM64 on the identical tree `bf8b4ff`; install receipt below). Earlier receipts below remain dated historical evidence; later documentation-only commits are not represented as rebuilt runtimes.
 **Implementation:** canonical English-first C# reference retaining the reviewed English/safety/Windows/multilingual histories, selected KVP features, immutable startup compilation, execution-integrity hardening and coherent IB snapshots, now with compact accessible chart diagnostics. A fresh read-only upstream check on 2026-12-18 found main still at reviewed `1d5a774`, **zero pending commits**; the checkpoint was not advanced. Persistent identities and real-account controls remain intact. This work does not change Rust/Swift branches, worktrees or pins. Native Windows and public-release work remain deferred.
 
 **Review:** [PR #5](https://github.com/mehmetcanbudak/trading-hub/pull/5) merged at `265d60f93f7a99aaa287c459f9fcf5d8dc827627` after the user approved integration for personal Mac use with documented release/provider/native-Windows limits. [Integration PR #4](https://github.com/mehmetcanbudak/trading-hub/pull/4) and safety PR #3 retain the earlier history; the original safety source was corrected, not accepted unchanged. The later normal-profile installation required separate user authorization; neither action publishes a release or authorizes a port rebase.
@@ -20,9 +20,17 @@
 
 **Local evidence (macOS, Apple Silicon, isolated stores, machine under heavy unrelated load):**
 - Release build: 0 warnings, 0 errors.
-- 932 passed, 0 failed, 1 skipped in the test classes that use the changed code. The full suite was left to CI.
-- `safety` scene: 137 checks plus 64 quit checks, 0 failures.
+- Full suite on `5b11e8c`: 2,653 passed, 0 failed, 8 skipped.
+- All 60 `--list-ci-scenes` scenes and the English, Spanish and Simplified Chinese surface scenes pass; `safety` has 137 checks plus 64 quit checks, 0 failures.
 - es/zh-CN: 10,534 translations, 0 untranslated, 0 mismatched. The English checker passes after individual re-approval of the 10 changed source files.
+
+**CI:** [run 51674623588](https://github.com/mehmetcanbudak/trading-hub/actions/runs/51674623588) on `5b11e8c` passed Windows x64 and Windows ARM64 on the first attempt and macOS on the fourth. GitHub cancelled the earlier macOS attempts before any step ran because no hosted runner was available; `macos-runner-retry.yml` requested the second one by itself.
+
+**Installation (2026-12-25):** PR #33 was merged as `367c354`, whose tree `8ae653f` is identical to the verified one.
+- The app was not running. `./build-app.sh --install` took its own rollback copy (`Trading Hub Backups/20261225-112126`, app signature valid, 19 profile entries) and installed an ad-hoc signed `osx-arm64` bundle that passes `codesign --verify --deep --strict` and contains the new code.
+- Launched with the user's own profile, the process started and `crash.log` gained no entry.
+- Startup, sampled every 10 s for 3 minutes on a heavily loaded machine: 66 % of one core at first, falling to 19 %; 325–517 MB resident, 325 MB at the end.
+- Not checked: the window contents (screen capture is not permitted for the terminal), and the large footprint chart.
 
 ## Remaining-work round — 2026-12-18
 
